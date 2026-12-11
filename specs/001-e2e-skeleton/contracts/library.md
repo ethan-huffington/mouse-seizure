@@ -73,11 +73,15 @@ Arrays are numpy and tables are polars.
 
 - `folds(animal_ids: list[str]) -> list[Fold]`: raises if any ID is not `train_*`.
 - `run(recordings: list[Recording]) -> CVResult`: raises `ValueError` if any recording's
-  split is not `train` (SC-006). It trains, predicts, forms events and scores per fold,
-  and logs through `tracking`.
+  split is not `train` (SC-006), before doing any work. It trains, predicts, forms events
+  and scores per fold. It returns the per-animal table, summary, traces, events, fold
+  definitions and recording IDs used. It does not touch MLflow, so it can be tested
+  without a store.
 
 ## tracking
 
 - `open_experiment(name: str = "e2e-skeleton") -> str`: sets the SQLite tracking URI and
   the pinned artifact location, creating the store if missing.
 - `code_version() -> dict`: `{"git_commit": sha | "unknown", "git_dirty": "true" | "false" | "unknown"}`.
+- `log_cv(result: CVResult, settings: dict) -> str`: writes the parent and 8 child runs as
+  in [run-record.md](run-record.md), and returns the parent run ID.
