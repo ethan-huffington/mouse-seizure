@@ -258,14 +258,20 @@ Baseline-window feature distributions, train vs test, in training standard devia
 Median shift across all 19 features: 0.93 SD. **The test domain sits outside the training
 distribution**, concentrated in the high-frequency features.
 
-Cause: training data was acquired at 1000 Hz (oversampled, clean 30-100 Hz band) and
-decimated; test data was acquired natively at 400 Hz, where a weaker acquisition-side
-anti-alias filter folds >200 Hz content down into 30-100 Hz. **The common 1-100 Hz
-band-pass we apply does not fix this** -- it equalises bandwidth, but aliasing that
-happened in the amplifier cannot be undone afterwards.
+**Cause NOT identified, and this data cannot identify it.** Animal, session and
+acquisition hardware all differ between the splits at once. An acquisition-side aliasing
+explanation was proposed and then *tested and not supported*: in the 1000 Hz training
+files the 300-370 Hz band that would fold into 30-100 Hz is nearly empty (mean 0.040 of
+their own 30-100 Hz power), and the 400 Hz test files roll off toward Nyquist *more*
+steeply than training files do (tail ratio 0.29 vs 0.52), which is the signature of a
+working anti-alias filter. Do not restate aliasing as the cause.
 
-The U-Net was robust to the same shift, presumably because it learned from low-frequency
-waveform morphology rather than high-frequency band ratios.
+What IS established, measured twice: the shift in feature space (above), and ~10x more
+30-100 Hz power relative to 1-4 Hz in the raw test spectra.
+
+The U-Net was robust to the same shift because it reads low-frequency waveform morphology
+rather than high-frequency band ratios -- an explanation after the fact, not a general
+property of deep models.
 
 **This is the project's most interesting result: hand-crafted spectral features were more
 brittle to an acquisition change than learned representations.** It also validates the
