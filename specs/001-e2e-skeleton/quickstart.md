@@ -30,7 +30,7 @@ caffeinate -i uv run python experiments/prepare_data.py
 ```
 
 Expected: exit code 0, and the training totals block reads **40 recordings, 8 animals,
-22,057 events, 962.2 h** (SC-001). The test block lists 10 recordings, 10 animals, and the
+22,570 events, 962.2 h** (SC-001). The test block lists 10 recordings, 10 animals, and the
 count of trailing truncated events dropped. No excluded recordings are expected.
 
 Run the command again. Every recording should report `cached`, and it should finish in

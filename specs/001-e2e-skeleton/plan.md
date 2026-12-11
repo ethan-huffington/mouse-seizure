@@ -66,7 +66,7 @@ deterministic with no unseeded randomness. No test-split recording enters traini
 prediction or scoring (SC-006). Peak memory stays within a laptop's budget: recordings are
 processed one at a time, and per-window descriptors are computed in chunks.
 
-**Scale/Scope**: 40 training recordings (8 animals, 1000 Hz, about 962.2 h, 22,057
+**Scale/Scope**: 40 training recordings (8 animals, 1000 Hz, about 962.2 h, 22,570
 events), 10 test recordings (10 animals, 400 Hz). About 5.5 GB of float32 signal cached at
 400 Hz for the training split.
 

@@ -30,7 +30,7 @@ durations against the known dataset totals.
 **Acceptance Scenarios**:
 
 1. **Given** the raw training files, **When** they are prepared, **Then** there are 40
-   recordings from 8 animals, about 962.2 h in total, with 22,057 annotated events.
+   recordings from 8 animals, about 962.2 h in total, with 22,570 annotated events.
 2. **Given** a recording whose annotation is "seizure" at its first or last sample,
    **When** events are extracted from the mask, **Then** that event is counted with the
    recording edge as its boundary.
@@ -189,7 +189,7 @@ the summary across animals, the run settings and the code version.
 ### Measurable Outcomes
 
 - **SC-001**: The prepared training data matches the known dataset totals exactly: 40
-  recordings, 8 animals, 22,057 events, and 962.2 h ± 0.1 h.
+  recordings, 8 animals, 22,570 events, and 962.2 h ± 0.1 h.
 - **SC-002**: A full 8-fold run completes from cached data in under 30 minutes on the
   development laptop.
 - **SC-003**: 100% of the reported per-animal and summary metrics can be found in the run

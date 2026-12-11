@@ -42,3 +42,6 @@ catboost_info/
 
 # Source specification document — kept locally, not published
 mouse seizure detection project.pdf
+
+# macOS
+.DS_Store

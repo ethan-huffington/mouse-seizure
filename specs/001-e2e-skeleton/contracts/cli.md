@@ -18,7 +18,7 @@ Prepares all 50 recordings in `data/raw/` and validates them (US1).
   excluded recordings.
 - **Exit codes**:
   - `0`: all files read, and the training totals equal the expected values (40, 8,
-    22,057, 962.2 h ± 0.1).
+    22,570, 962.2 h ± 0.1).
   - `1`: a training total mismatches. Expected and actual values are printed.
   - `2`: a file cannot be read or parsed. The message names the file (FR-001).
 

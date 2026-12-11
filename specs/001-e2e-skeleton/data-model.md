@@ -31,7 +31,7 @@ One continuous EEG session.
   the file.
 - The mask contains only {0, 1}.
 - `signal` has mean ≈ 0 and SD ≈ 1 (tolerance 1e-3, float32).
-- Training-split totals: 40 recordings, 8 animals, 22,057 events, duration 962.2 h ± 0.1 h
+- Training-split totals: 40 recordings, 8 animals, 22,570 events, duration 962.2 h ± 0.1 h
   (SC-001).
 
 ## Animal

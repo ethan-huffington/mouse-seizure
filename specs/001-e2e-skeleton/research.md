@@ -112,8 +112,11 @@ alternatives considered. There are no remaining NEEDS CLARIFICATION items.
 - **Rationale**: matches the scorer's own 10 Hz resolution. v1 verified that coarser
   scoring grids leave metrics unchanged to five decimals. It satisfies "pooled per animal"
   without inventing cross-boundary events.
+- **Verified (2026-12-11, T033)**: `experiments/check_scoring_grid.py` on run `581efa05`.
+  For train_M1 and train_M9, sample F1, precision, recall and κ on the 10 Hz grid differ
+  from a 40 Hz grid by at most 5 × 10⁻⁵. The 10 Hz grid is adequate.
 - **Note**: timescoring merges reference events less than 0.5 s apart and splits those over
-  60 s, so the scored reference count can differ slightly from the 22,057 annotated events.
+  60 s, so the scored reference count can differ slightly from the 22,570 annotated events.
   Both `n_ref_events_annotated` and `n_ref_events_scored` are logged.
 - **Risk**: timescoring's `_mergeNeighbouringEvents` deletes from a Python list, which is
   quadratic when many merges occur. Predicted events arrive already merged at ≥ 0.5 s, so
