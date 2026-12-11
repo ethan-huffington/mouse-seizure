@@ -1,9 +1,11 @@
 <!--
 Sync Impact Report
-- Version change: template → 1.0.0 (initial ratification for v2 of the project)
-- Principles added: I–IX (all new)
-- Sections added: Scope and Technical Constraints; Development Workflow and Quality Gates
-- Sections removed: none
+- Version change: 1.0.0 → 1.0.1 (PATCH)
+- Principle VII: removed `tsflex` from the library list. No release supports Python 3.13,
+  so fixed-stride windowing uses numpy's `sliding_window_view`.
+- Scope → Tracking: "local file store" clarified as a local SQLite backend. MLflow 3.x
+  refuses the directory store by default.
+- Sections added/removed: none
 - Templates: plan/spec/tasks templates read this file at runtime; no template edits required
 - Deferred TODOs: none
 -->
@@ -95,9 +97,10 @@ NOT re-litigate them; they MAY only improve how they are presented.
 
 ### VII. Libraries over hand-rolled code; a small codebase
 
-- Use well-known libraries where they exist: `tsflex` (windowed feature extraction),
-  `tsfresh` (feature screening), `catboost`, `torch`, `optuna`, `mlflow`, `timescoring`,
-  `scipy`, `polars`, `scikit-learn`.
+- Use well-known libraries where they exist: `tsfresh` (feature screening), `catboost`,
+  `torch`, `optuna`, `mlflow`, `timescoring`, `scipy`, `polars`, `scikit-learn`.
+  Fixed-stride windowing uses numpy's `sliding_window_view` (`tsflex` does not support
+  Python 3.13).
 - Event formation from a probability trace is ours to write; no library does it well.
 - No abstraction layer for swappable backends until two working backends exist.
 
@@ -129,7 +132,8 @@ NOT re-litigate them; they MAY only improve how they are presented.
   `src/` layout; `ruff` for lint and format; Apple M4 with PyTorch MPS.
 - **Compute budget:** U-Net search ≤ 24 h total, run in resumable chunks of ≤ 8 h via an
   Optuna study persisted to SQLite.
-- **Tracking:** MLflow local file store; one run per Optuna trial.
+- **Tracking:** MLflow with a local SQLite backend (`artifacts/mlflow/mlflow.db`, artifacts
+  beside it); one run per Optuna trial.
 - **Repository:** public. Never commit recordings, caches, checkpoints, MLflow stores or
   credentials. `data/` and `artifacts/` contents are gitignored.
 
@@ -153,4 +157,4 @@ NOT re-litigate them; they MAY only improve how they are presented.
   clarifications.
 - `CLAUDE.md` holds runtime agent guidance only (commands, layout, pointers here).
 
-**Version**: 1.0.0 | **Ratified**: 2026-12-11 | **Last Amended**: 2026-12-11
+**Version**: 1.0.1 | **Ratified**: 2026-12-11 | **Last Amended**: 2026-12-11

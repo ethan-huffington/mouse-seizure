@@ -28,5 +28,5 @@ caffeinate -i uv run python experiments/<script>.py   # long runs
 
 ## Hygiene (public repo)
 
-Never commit anything under `data/` or `artifacts/`, the `mlruns/` store, Optuna SQLite
-files, the source PDF, or `data_source_login.md`.
+Never commit anything under `data/` or `artifacts/` (this includes the MLflow store in
+`artifacts/mlflow/`), Optuna SQLite files, the source PDF, or `data_source_login.md`.
