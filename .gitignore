@@ -30,6 +30,7 @@ artifacts/**
 # Experiment tracking
 wandb/
 mlruns/
+*.db
 lightning_logs/
 
 # Credentials / access notes — never commit
