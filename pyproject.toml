@@ -40,3 +40,7 @@ dev = [
     "pydeps>=3.0.7",
     "pytest>=9.1.1",
 ]
+
+[tool.ruff]
+# Spec Kit tooling is vendored; keep it byte-identical to upstream.
+extend-exclude = [".specify"]
