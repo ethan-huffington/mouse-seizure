@@ -209,3 +209,107 @@ def test_code_version_without_git(tmp_path, monkeypatch) -> None:
     monkeypatch.setattr(tracking.config, "ROOT", tmp_path)
     monkeypatch.setenv("PATH", "")
     assert tracking.code_version() == {"git_commit": "unknown", "git_dirty": "unknown"}
+
+
+# --- stage-1 search records (003 US3) ---------------------------------------------
+
+
+def _search_study():
+    from optuna.trial import TrialState
+    from test_search import FOLDS, TRAIN_IDS, _frozen, _memory_study
+
+    auprc = {f"auprc_{a}": 0.6 for a in TRAIN_IDS}
+    study = _memory_study(
+        [
+            _frozen(
+                0,
+                TrialState.COMPLETE,
+                1.0,
+                0.70,
+                role="defaults",
+                learning_rate_resolved=[0.1, 0.12, 0.11, 0.1],
+                **auprc,
+            ),
+            _frozen(1, TrialState.COMPLETE, 1.0, 0.75, **auprc),
+            _frozen(2, TrialState.PRUNED, 0.5, **dict(list(auprc.items())[:4])),
+        ]
+    )
+    study.set_user_attr("folds", [list(f.held_out) for f in FOLDS])
+    return study
+
+
+def test_log_configuration_runs(store) -> None:
+    tracking.open_experiment("catboost-stage1")
+    study = _search_study()
+    parent = tracking.create_search_run(
+        {"fingerprint": "abc"}, study_name="catboost-stage1"
+    )
+    for t in study.get_trials():
+        tracking.log_configuration(t, parent)
+    tracking.log_configuration(study.get_trials()[1], parent)  # idempotent
+    client = MlflowClient()
+    exp = mlflow.get_experiment_by_name("catboost-stage1")
+    runs = client.search_runs([exp.experiment_id])
+    kids = {
+        r.data.tags["configuration"]: r
+        for r in runs
+        if r.data.tags.get("mlflow.parentRunId") == parent
+    }
+    assert sorted(kids) == ["0", "1", "2"]
+    d = kids["0"]
+    assert d.data.tags["run_kind"] == "search_config"
+    assert d.data.tags["role"] == "defaults" and d.data.tags["status"] == "complete"
+    assert d.data.params["learning_rate_resolved"] == "0.1,0.12,0.11,0.1"
+    assert d.data.params["depth"] == "6"
+    assert d.data.metrics["score"] == pytest.approx(0.70)
+    assert d.data.metrics["auprc_train_M5"] == pytest.approx(0.6)
+    p = kids["2"]
+    assert p.data.tags["status"] == "pruned"
+    assert "score" not in p.data.metrics
+    assert sum(k.startswith("auprc_") for k in p.data.metrics) == 4
+    assert {"git_commit", "git_dirty"} <= set(d.data.tags)
+
+
+def test_log_search_summary(store) -> None:
+    tracking.open_experiment("catboost-stage1")
+    study = _search_study()
+    run_id = tracking.create_search_run(
+        {"fingerprint": "abc"}, study_name="catboost-stage1"
+    )
+    tracking.log_search_summary(study, run_id)
+    tracking.log_search_summary(study, run_id)
+    client = MlflowClient()
+    run = client.get_run(run_id)
+    assert run.data.tags["run_kind"] == "search"
+    assert run.data.params["fingerprint"] == "abc"
+    m = run.data.metrics
+    for key in (
+        "configurations_used",
+        "hours_used",
+        "n_complete",
+        "n_pruned",
+        "n_failed",
+        "n_interrupted",
+        "best_score",
+        "best_configuration",
+        "defaults_score",
+        "gain_over_defaults",
+        "budget_spent",
+    ):
+        assert key in m
+    assert m["best_configuration"] == 1
+    assert m["gain_over_defaults"] == pytest.approx(0.05)
+    files = [f.path for f in client.list_artifacts(run_id)]
+    assert sorted(files) == ["configurations.parquet", "search_space.json"]
+
+
+def test_log_cv_extra_tags(store) -> None:
+    parent_id = tracking.log_cv(
+        _result(),
+        {"threshold": 0.5},
+        feature="003-catboost-stage1-search",
+        tags={"search_run_id": "xyz", "selected_maximum": "true"},
+    )
+    tags = MlflowClient().get_run(parent_id).data.tags
+    assert tags["search_run_id"] == "xyz" and tags["selected_maximum"] == "true"
+    assert tags["run_kind"] == "cv_parent"

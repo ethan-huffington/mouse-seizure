@@ -161,3 +161,58 @@ def test_catboost_end_to_end_on_synthetic_animals(
 
     again = _catboost_cv()
     assert again.per_animal.equals(result.per_animal, null_equal=True)
+
+
+def test_grouped_folds_hold_out_sorted_pairs() -> None:
+    folds = loao.grouped_folds(list(reversed(TRAIN_IDS)), 2)
+    assert [f.held_out for f in folds] == [
+        ("train_M1", "train_M2"),
+        ("train_M3", "train_M4"),
+        ("train_M5", "train_M6"),
+        ("train_M8", "train_M9"),
+    ]
+    assert folds[0].name == "train_M1+train_M2"
+    held = [a for f in folds for a in f.held_out]
+    assert sorted(held) == sorted(TRAIN_IDS)
+    for f in folds:
+        assert not set(f.held_out) & set(f.training_animals)
+        assert len(f.training_animals) == 6
+
+
+def test_grouped_folds_reject_test_animals_and_bad_sizes() -> None:
+    with pytest.raises(ValueError, match="training animals"):
+        loao.grouped_folds([*TRAIN_IDS[:7], "test_M3"], 2)
+    with pytest.raises(ValueError, match="divisible"):
+        loao.grouped_folds(TRAIN_IDS[:7], 2)
+
+
+def test_fold_held_out_and_name() -> None:
+    f = loao.folds(TRAIN_IDS)[2]
+    assert f.held_out == (f.evaluation_animal,)
+    assert f.name == f.evaluation_animal
+
+
+def test_tuned_final_run_on_synthetic_animals(tmp_dirs, write_mat, monkeypatch) -> None:
+    """A tuned configuration through the 8-fold loop: one trace per recording, repeatable."""
+    for k, i in enumerate((1, 2, 3, 4, 5, 6, 8, 9)):
+        events = [(20.0 + 40 * j, 26.0 + 40 * j) for j in range(12)]
+        x, m = synthetic_recording(500, 1000, events, seed=k)
+        write_mat(tmp_dirs["RAW_DIR"] / f"Day1_M{i}.mat", x, m, 1000.0)
+    prepare.prepare_all()
+    recs = prepare.load_recordings("train")
+    tables = {r.recording_id: features.feature_table(r)[0] for r in recs}
+    params = {"iterations": 50, "depth": 4, "auto_class_weights": "SqrtBalanced"}
+
+    result = loao.run(recs, tables, catboost_model.make_fit_fold(params))
+    assert result.per_animal.height == 8
+    traced = pl.concat(result.traces.values())["recording_id"].unique().sort().to_list()
+    assert traced == sorted(result.recordings_used)
+    assert all(p["tree_count"] == "50" for p in result.fold_params.values())
+
+    again = loao.run(recs, tables, catboost_model.make_fit_fold(params))
+    assert again.per_animal.equals(result.per_animal, null_equal=True)
+    for animal in result.traces:
+        np.testing.assert_array_equal(
+            again.traces[animal]["probability"].to_numpy(),
+            result.traces[animal]["probability"].to_numpy(),
+        )

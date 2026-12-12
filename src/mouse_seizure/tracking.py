@@ -14,6 +14,7 @@ from pathlib import Path
 
 import mlflow
 import polars as pl
+from mlflow.entities import Metric, Param
 from mlflow.tracking import MlflowClient
 
 from mouse_seizure import config
@@ -88,11 +89,13 @@ def log_cv(
     feature: str,
     extra_artifacts: dict[str, pl.DataFrame | dict | list] | None = None,
     extra_metrics: dict[str, float] | None = None,
+    tags: dict[str, str] | None = None,
 ) -> str:
     """Write the parent run and one nested child per evaluation animal; return parent ID.
 
-    Call ``open_experiment`` first. ``extra_artifacts`` and ``extra_metrics`` go on the
-    parent; each fold's ``FoldFit`` artifacts, params and metrics go on its child.
+    Call ``open_experiment`` first. ``extra_artifacts``, ``extra_metrics`` and ``tags``
+    go on the parent; each fold's ``FoldFit`` artifacts, params and metrics go on its
+    child.
     """
     version = code_version()
     stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
@@ -109,7 +112,9 @@ def log_cv(
     with tempfile.TemporaryDirectory() as tmpdir:
         tmp = Path(tmpdir)
         with mlflow.start_run(run_name=f"loao-{stamp}") as parent:
-            mlflow.set_tags({**version, "feature": feature, "run_kind": "cv_parent"})
+            mlflow.set_tags(
+                {**version, **(tags or {}), "feature": feature, "run_kind": "cv_parent"}
+            )
             mlflow.log_params(settings)
             mlflow.log_metrics(_finite_metrics(summary_metrics))
             _log_table(result.per_animal, "per_animal_metrics.parquet", tmp)
@@ -176,3 +181,136 @@ def load_traces(parent_run_id: str) -> pl.DataFrame:
             )
             parts.append(pl.read_parquet(path))
     return pl.concat(parts).sort("recording_id", "start_s")
+
+
+# --- stage-1 search records (003 research R9) ----------------------------------------
+
+SEARCH_FEATURE = "003-catboost-stage1-search"
+
+
+def _experiment_id() -> str:
+    exp = mlflow.get_experiment_by_name(config.STAGE1.experiment)
+    if exp is None:
+        return open_experiment(config.STAGE1.experiment)
+    return exp.experiment_id
+
+
+def create_search_run(params: dict, *, study_name: str) -> str:
+    """The search run (``run_kind = search``); its ID is stored with the study."""
+    client = MlflowClient()
+    run = client.create_run(
+        _experiment_id(),
+        run_name=f"search-{study_name}",
+        tags={
+            **code_version(),
+            "feature": SEARCH_FEATURE,
+            "run_kind": "search",
+            "study_name": study_name,
+        },
+    )
+    client.log_batch(
+        run.info.run_id,
+        params=[Param(k, str(v)) for k, v in params.items()],
+    )
+    client.set_terminated(run.info.run_id)
+    return run.info.run_id
+
+
+def _configuration_runs(parent_run_id: str) -> dict[str, str]:
+    runs = MlflowClient().search_runs(
+        [_experiment_id()],
+        filter_string=f"tags.mlflow.parentRunId = '{parent_run_id}'",
+        max_results=10_000,
+    )
+    return {r.data.tags.get("configuration"): r.info.run_id for r in runs}
+
+
+def log_configuration(trial, parent_run_id: str) -> None:
+    """One nested run per configuration, logged when it ends. Skips one already logged."""
+    from mouse_seizure import search
+
+    status = search.status(trial)
+    if status in ("waiting", "running"):
+        return
+    if str(trial.number) in _configuration_runs(parent_run_id):
+        return
+    role = trial.user_attrs.get("role", "search")
+    params = {k: v for k, v in search.settings_used(trial).items() if v is not None}
+    if role == "defaults":
+        rates = trial.user_attrs.get("learning_rate_resolved", [])
+        params["learning_rate_resolved"] = ",".join(f"{r:g}" for r in rates)
+    metrics = {k: v for k, v in trial.user_attrs.items() if k.startswith("auprc_")}
+    if status == "complete":
+        metrics["score"] = trial.value
+    metrics["seconds"] = search._seconds(trial)
+
+    client = MlflowClient()
+    run = client.create_run(
+        _experiment_id(),
+        run_name=f"configuration-{trial.number}",
+        tags={
+            **code_version(),
+            "mlflow.parentRunId": parent_run_id,
+            "run_kind": "search_config",
+            "configuration": str(trial.number),
+            "role": role,
+            "status": status,
+        },
+    )
+    now = int(datetime.now(UTC).timestamp() * 1000)
+    client.log_batch(
+        run.info.run_id,
+        params=[Param(k, str(v)) for k, v in params.items()],
+        metrics=[
+            Metric(k, float(v), now, 0) for k, v in _finite_metrics(metrics).items()
+        ],
+    )
+    client.set_terminated(
+        run.info.run_id, status="FINISHED" if status != "failed" else "FAILED"
+    )
+
+
+def log_search_summary(study, run_id: str) -> None:
+    """Update the search run's summary metrics and artifacts (overwritten each chunk)."""
+    from mouse_seizure import search
+
+    b = search.budget(study)
+    best = search.top(study, 1)
+    defaults = [
+        t
+        for t in study.get_trials()
+        if t.user_attrs.get("role") == "defaults" and search.status(t) == "complete"
+    ]
+    metrics = {
+        "configurations_used": b.configurations_used,
+        "hours_used": b.hours_used,
+        "n_complete": b.n_complete,
+        "n_pruned": b.n_pruned,
+        "n_failed": b.n_failed,
+        "n_interrupted": b.n_interrupted,
+        "budget_spent": int(not b.may_start),
+    }
+    if best:
+        metrics["best_score"] = best[0].value
+        metrics["best_configuration"] = best[0].number
+    if defaults:
+        metrics["defaults_score"] = defaults[0].value
+    if best and defaults:
+        metrics["gain_over_defaults"] = best[0].value - defaults[0].value
+
+    client = MlflowClient()
+    now = int(datetime.now(UTC).timestamp() * 1000)
+    client.log_batch(
+        run_id,
+        metrics=[
+            Metric(k, float(v), now, 0) for k, v in _finite_metrics(metrics).items()
+        ],
+    )
+    with tempfile.TemporaryDirectory() as tmpdir:
+        tmp = Path(tmpdir)
+        search.configurations_table(study).write_parquet(tmp / "configurations.parquet")
+        (tmp / "search_space.json").write_text(
+            json.dumps(search.space_dict(), indent=1) + "\n"
+        )
+        client.log_artifact(run_id, str(tmp / "configurations.parquet"))
+        client.log_artifact(run_id, str(tmp / "search_space.json"))

@@ -34,7 +34,7 @@ Expected: everything passes. The new tests cover:
 
 ```bash
 uv run python experiments/skeleton_loao.py     # identical to 12fedec2
-caffeinate -i uv run python experiments/catboost_loao.py   # identical to b2ed33ac
+caffeinate -s uv run python experiments/catboost_loao.py   # identical to b2ed33ac
 ```
 
 The refactored `Fold`, screening and CatBoost wrapper must not move feature 001 or 002's
@@ -43,7 +43,7 @@ numbers.
 ## 3. Search (US1, US3)
 
 ```bash
-caffeinate -i uv run python experiments/catboost_search.py
+caffeinate -s uv run python experiments/catboost_search.py
 ```
 
 Expected:
@@ -59,7 +59,7 @@ Expected:
 ## 4. Final runs (US2)
 
 ```bash
-caffeinate -i uv run python experiments/catboost_finals.py
+caffeinate -s uv run python experiments/catboost_finals.py
 ```
 
 Expected:

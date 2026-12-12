@@ -23,7 +23,7 @@ import polars as pl
 from tsfresh.feature_selection.relevance import calculate_relevance_table
 
 from mouse_seizure import config
-from mouse_seizure.loao import Fold
+from mouse_seizure.loao import Fold, GroupFold
 
 BASE = ("recording_id", "animal_id", "start_s", "label")
 PROBE_PREFIX = "probe_drift_"
@@ -99,15 +99,20 @@ def _test_animal(
 
 
 def screen_fold(
-    fold: Fold, training_tables: dict[str, list[pl.DataFrame]]
+    fold: Fold | GroupFold, training_tables: dict[str, list[pl.DataFrame]]
 ) -> Screening:
-    """Screen the candidates for one fold, from its training animals only."""
-    if fold.evaluation_animal in training_tables:
+    """Screen the candidates for one fold, from its training animals only.
+
+    Works for an 8-fold LOAO ``Fold`` and for a search ``GroupFold`` alike.
+    """
+    leaked = [a for a in fold.held_out if a in training_tables]
+    if leaked:
         raise ValueError(
-            f"fold {fold.evaluation_animal}: the evaluation animal must not be screened"
+            f"fold {fold.name}: the evaluation animal(s) {', '.join(leaked)} "
+            "must not be screened"
         )
     if set(training_tables) != set(fold.training_animals):
-        raise ValueError(f"fold {fold.evaluation_animal}: unexpected training animals")
+        raise ValueError(f"fold {fold.name}: unexpected training animals")
 
     rows = []
     candidates: list[str] = []
@@ -121,7 +126,7 @@ def screen_fold(
         for feature, (p, relevant, constant) in results.items():
             rows.append(
                 {
-                    "evaluation_animal": fold.evaluation_animal,
+                    "evaluation_animal": fold.name,
                     "training_animal": animal,
                     "feature": feature,
                     "is_probe": feature.startswith(PROBE_PREFIX),
@@ -162,7 +167,5 @@ def screen_fold(
     )
     selected = tuple(selection.filter("selected")["feature"])
     if not selected:
-        raise ValueError(
-            f"fold {fold.evaluation_animal}: screening selected no features"
-        )
+        raise ValueError(f"fold {fold.name}: screening selected no features")
     return Screening(table, selection, selected, probe_failures)

@@ -289,8 +289,10 @@ fold.
   quantised copy.
 - Frames are built per fold and released, not cached across configurations. 16 GB is
   ample for one fold at a time, but not for 4 cached frames plus CatBoost.
-- Screening results, which depend only on the fold and not on the settings, are cached
-  per fold for the whole chunk.
+- Screening results depend only on the fold, not the settings, but they are recomputed
+  per configuration rather than cached. In the real-data smoke test a whole fold with
+  30-iteration trees (screening, fit, scoring) took about 13 s, so caching would save
+  minutes in a search of hours, at the cost of state shared between configurations.
 
 ## R13. The explanatory page (FR-020)
 
@@ -304,3 +306,54 @@ fold.
 - After the final runs, a results section is added to the page: defaults vs best score,
   the top-3 table, and the final runs' summaries with run IDs (Principle VIII).
   Numbers in the text are copied from the run records and cite them.
+
+## R14. Outcomes
+
+Measured on 2026-12-11/12. Search fingerprint `299acf8dc0ba…`, search run
+`308279c56bb2402193c6cedc52b613a9`. All runs were logged from an uncommitted tree
+(`git_dirty=true`); the fingerprint identifies the code by content.
+
+**Search.**
+- 3 chunks: the first was interrupted deliberately during configuration 1, about 0.8 h
+  in, to test resuming. The second stopped at the 8 h chunk limit (8.33 h, 23
+  configurations). The third stopped at the 12 h time cap (1.54 h, 4 configurations).
+- 29 configurations: 25 complete, 3 pruned, 0 failed, 1 interrupted. 28 count toward the
+  budget. Budget hours used: 12.11 (SC-001: within 12 h plus one configuration, 15.8 min).
+- Minutes per complete configuration (fold time): median 23.5, range 5.2–54.4. Pruned:
+  3.1–5.4. The R12 estimate of about 10.5 min for the defaults was low: configuration 0
+  took 23.6 min.
+- **The Mac slept.** `caffeinate -i` blocks only idle sleep. Overnight the machine entered
+  "Maintenance Sleep" 8 times, 13–17 min each (`pmset -g log`). The budget counts wall
+  time, so about 1.8 h of the 12 h was sleep: fold time totals 10.25 h. Folds also ran at
+  7–9 min overnight against 3–4 min with the machine awake, consistent with reduced-power
+  dark wake. The search probably lost 4–5 configurations. Given the plateau below, the
+  effect on the selection is small. Long runs now use `caffeinate -s`.
+- Defaults (configuration 0): 0.7487. Best: 0.7611. Gain: +0.0124 (SC-003).
+- The top is a plateau: 9 configurations lie within 0.001 of the best, 13 within 0.002.
+
+**Top 3** (all `SqrtBalanced`):
+
+| rank | configuration | score | depth | learning rate | iterations | l2 | random strength | subsample |
+|---|---|---|---|---|---|---|---|---|
+| 1 | 26 | 0.76112 | 8 | 0.0519 | 1132 | 1.57 | 0.162 | 0.774 |
+| 2 | 25 | 0.76102 | 8 | 0.0482 | 1148 | 1.71 | 0.208 | 0.848 |
+| 3 | 27 | 0.76100 | 9 | 0.0423 | 1183 | 1.98 | 0.111 | 0.769 |
+
+**Final runs** (8-fold LOAO, selected maxima, threshold 0.5; 102 min for all three, about
+4 min per fold with the machine awake):
+
+| run | parent run | AUPRC | event sensitivity | FA/h | event F1 |
+|---|---|---|---|---|---|
+| 002 defaults | `b2ed33ac18634e498775ec43d2f7f880` | 0.747 | 0.927 | 5.52 | 0.842 |
+| rank 1 (26) | `5620feb8bdf040a9bf4deaf5ef61b02a` | 0.761 | 0.971 | 12.35 | 0.764 |
+| rank 2 (25) | `13c71b626be541b8957c24ae188f0be3` | 0.760 | 0.971 | 12.41 | 0.763 |
+| rank 3 (27) | `31821f0a76774303a8ec052ea1d23613` | 0.760 | 0.970 | 12.21 | 0.765 |
+
+- AUPRC above prevalence in every fold of every run (SC-008). Rank 1 beats the defaults'
+  AUPRC in all 8 animals (+0.004 to +0.031).
+- At threshold 0.5, false alarms more than double and event F1 falls, in every animal. The
+  class weights shift probabilities upward, so 0.5 is too low for these models. This is the
+  caveat stage 2 was planned for (FR-015a): event-level comparisons with the defaults wait
+  for stage 2's thresholds. Stage 2's threshold range must reach well above 0.5.
+- Rerunning `catboost_finals.py` skipped all three runs.
+- Refitting rank 1 without logging reproduced all 6,927,376 probabilities and every per-animal metric exactly (SC-005).

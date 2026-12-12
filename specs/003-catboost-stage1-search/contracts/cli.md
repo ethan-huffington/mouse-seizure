@@ -3,7 +3,7 @@
 Run from the repository root. The commands take no arguments; all settings live in
 `config.py`.
 
-## `caffeinate -i uv run python experiments/catboost_search.py`
+## `caffeinate -s uv run python experiments/catboost_search.py`
 
 Runs one chunk of the stage-1 search (US1, US3).
 
@@ -34,7 +34,7 @@ Runs one chunk of the stage-1 search (US1, US3).
   - `1`: the fingerprint did not match, or no feature tables were found.
   - `2`: the budget is spent and no configuration completed.
 
-## `caffeinate -i uv run python experiments/catboost_finals.py`
+## `caffeinate -s uv run python experiments/catboost_finals.py`
 
 Runs the full 8-fold LOAO for the top 3 configurations (US2).
 

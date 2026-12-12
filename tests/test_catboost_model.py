@@ -59,3 +59,24 @@ def test_fit_fold_uses_selected_columns(small_catboost) -> None:
     np.testing.assert_array_equal(p, fit.predict(scrambled))
     labels = table["label"].to_numpy()
     assert p[labels == 1].mean() > p[labels == 0].mean()
+
+
+def test_fit_overlays_params_on_config() -> None:
+    model = catboost_model.fit(*_xy(), {"depth": 2, "iterations": 10})
+    p = model.get_all_params()
+    assert p["depth"] == 2
+    assert p["random_seed"] == config.CATBOOST["random_seed"]
+    assert model.tree_count_ == 10
+
+
+def test_make_fit_fold_uses_params(small_catboost) -> None:
+    fit = catboost_model.make_fit_fold({"iterations": 30})(FOLD, _training())
+    assert fit.params["tree_count"] == "30"
+    assert float(fit.params["learning_rate"]) > 0
+
+
+def test_default_make_fit_fold_matches_fit_fold(small_catboost) -> None:
+    table = _training()[ANIMALS[0]][0]
+    a = catboost_model.make_fit_fold()(FOLD, _training()).predict(table)
+    b = catboost_model.fit_fold(FOLD, _training()).predict(table)
+    np.testing.assert_array_equal(a, b)

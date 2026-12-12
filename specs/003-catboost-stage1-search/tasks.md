@@ -33,8 +33,8 @@ tests first and confirm they fail before implementing.
 
 ## Phase 1: Setup
 
-- [ ] T001 Add Optuna with `uv add optuna`. This updates `pyproject.toml` and `uv.lock`; never hand-edit them. Confirm that `uv run python -c "import optuna; print(optuna.__version__)"` prints 5.1.x (research R1).
-- [ ] T002 [P] Confirm the study location is ignored: `git check-ignore -v artifacts/optuna/catboost-stage1.db` must match the `artifacts/**` rule. No `.gitignore` change is expected.
+- [X] T001 Add Optuna with `uv add optuna`. This updates `pyproject.toml` and `uv.lock`; never hand-edit them. Confirm that `uv run python -c "import optuna; print(optuna.__version__)"` prints 5.1.x (research R1).
+- [X] T002 [P] Confirm the study location is ignored: `git check-ignore -v artifacts/optuna/catboost-stage1.db` must match the `artifacts/**` rule. No `.gitignore` change is expected.
 
 ---
 
@@ -43,26 +43,26 @@ tests first and confirm they fail before implementing.
 **Purpose**: the settings, grouped folds, and parameterised CatBoost wrapper that every
 story builds on. Features 001 and 002 must not change in behaviour.
 
-- [ ] T003 Extend `src/mouse_seizure/config.py` per [contracts/library.md](contracts/library.md) `config`: `OPTUNA_DIR`, the frozen `STAGE1` dataclass and `STAGE1_SPACE` (research R4). Give each its provenance docstring, as the existing constants have. Add a `stage1_settings()` helper that returns everything the fingerprint covers except code and data (research R7).
-- [ ] T004 [P] Extend `tests/test_loao.py`:
+- [X] T003 Extend `src/mouse_seizure/config.py` per [contracts/library.md](contracts/library.md) `config`: `OPTUNA_DIR`, the frozen `STAGE1` dataclass and `STAGE1_SPACE` (research R4). Give each its provenance docstring, as the existing constants have. Add a `stage1_settings()` helper that returns everything the fingerprint covers except code and data (research R7).
+- [X] T004 [P] Extend `tests/test_loao.py`:
   - `grouped_folds(train_ids, 2)` gives the 4 pairs of research R2, in sorted order.
   - Every animal is held out exactly once, and no fold trains on its own pair.
   - It rejects test-split animals, and an animal count not divisible by the group size.
   - `Fold("train_M3", ...).held_out == ("train_M3",)`, and `.name == "train_M3"`.
-- [ ] T005 Implement per [contracts/library.md](contracts/library.md) `loao` in `src/mouse_seizure/loao.py`: the `Fold.held_out` and `Fold.name` properties, the frozen `GroupFold`, and `grouped_folds`. `run` is unchanged.
-- [ ] T006 [P] Extend `tests/test_screening.py`:
+- [X] T005 Implement per [contracts/library.md](contracts/library.md) `loao` in `src/mouse_seizure/loao.py`: the `Fold.held_out` and `Fold.name` properties, the frozen `GroupFold`, and `grouped_folds`. `run` is unchanged.
+- [X] T006 [P] Extend `tests/test_screening.py`:
   - `screen_fold(GroupFold(...), training)` works with 6 training animals.
   - Its `evaluation_animal` column equals the fold name, for example `train_M1+train_M2`.
   - It raises if either held-out animal appears in `training_tables` (SC-006).
   - Results for an ordinary `Fold` are unchanged.
-- [ ] T007 Update `src/mouse_seizure/screening.py` to use `fold.held_out` and `fold.name` (contract `screening`).
-- [ ] T008 [P] Extend `tests/test_catboost_model.py`:
+- [X] T007 Update `src/mouse_seizure/screening.py` to use `fold.held_out` and `fold.name` (contract `screening`).
+- [X] T008 [P] Extend `tests/test_catboost_model.py`:
   - `fit(X, y, {"depth": 2})` gives a model whose `get_all_params()["depth"] == 2`, with the seed and other `config.CATBOOST` settings intact.
   - `make_fit_fold({"iterations": 30})` fits 30 trees.
   - `FoldFit.params` includes `learning_rate`.
   - `make_fit_fold()` predictions equal `fit_fold`'s exactly.
-- [ ] T009 Implement `fit(X, y, params=None)`, `make_fit_fold(params=None)` and `fit_fold = make_fit_fold()` in `src/mouse_seizure/catboost_model.py`. Add the resolved `learning_rate` from `get_all_params()` to `FoldFit.params` (contract `catboost_model`).
-- [ ] T010 Regression check. Run `uv run pytest`, then:
+- [X] T009 Implement `fit(X, y, params=None)`, `make_fit_fold(params=None)` and `fit_fold = make_fit_fold()` in `src/mouse_seizure/catboost_model.py`. Add the resolved `learning_rate` from `get_all_params()` to `FoldFit.params` (contract `catboost_model`).
+- [X] T010 Regression check. Run `uv run pytest`, then:
   - `uv run python experiments/skeleton_loao.py`: identical to `12fedec2`.
   - `caffeinate -i uv run python experiments/catboost_loao.py`: identical to `b2ed33ac`, compared on parent metrics, parent params and `load_traces` probabilities.
 
@@ -88,7 +88,7 @@ study:
 
 ### Tests for User Story 1 (write first; they must fail)
 
-- [ ] T011 [P] [US1] Write `tests/test_search.py`. Budget and state tests build studies with `optuna.trial.create_trial` and need no model fits. Model tests use the synthetic 8-animal feature tables (reuse `tests/test_screening.py`'s generator) with `iterations` around 20. Point `config.OPTUNA_DIR` at `tmp_path`.
+- [X] T011 [P] [US1] Write `tests/test_search.py`. Budget and state tests build studies with `optuna.trial.create_trial` and need no model fits. Model tests use the synthetic 8-animal feature tables (reuse `tests/test_screening.py`'s generator) with `iterations` around 20. Point `config.OPTUNA_DIR` at `tmp_path`.
   - **Space**: `space_dict()` matches `config.STAGE1_SPACE`. `suggest` on `optuna.trial.FixedTrial` returns all 7 settings within bounds.
   - **Open**: `open_search` creates the study with every attribute in `data-model.md` `Search` (`fingerprint`, `fingerprint_items`, `folds`, `space`, `budget`, `pruning`, `created_utc`). It enqueues configuration 0 with no params and `data-model.md` `Configuration.role` = `defaults`.
   - **Evaluate**: `evaluate` returns 8 finite per-animal AUPRCs. `report` is called after each fold with the running mean over 2, 4, 6 and 8 animals. When `report` returns true at fold index 1, `evaluate` raises `TrialPruned`, and the 4 AUPRCs already computed are kept (`data-model.md` `Configuration.auprc_<animal>`, `Configuration.fold_seconds`).
@@ -103,13 +103,13 @@ study:
 
 ### Implementation for User Story 1
 
-- [ ] T012 [US1] Implement `src/mouse_seizure/search.py` per [contracts/library.md](contracts/library.md) `search` and research R2–R8.
+- [X] T012 [US1] Implement `src/mouse_seizure/search.py` per [contracts/library.md](contracts/library.md) `search` and research R2–R8.
   - `space_dict`, `suggest`, `params_of`.
   - `fingerprint`: hash `src/mouse_seizure/**/*.py` and `experiments/catboost_search.py` contents, plus `FEATURES_VERSION`, the cache key and `config.stage1_settings()`.
   - `open_search`: SQLite storage at `config.OPTUNA_DIR`, `TPESampler(seed=STAGE1.sampler_seed)`, `MedianPruner(n_startup_trials=5, n_warmup_steps=1)`. It marks stale `RUNNING` configurations as interrupted, and enqueues the defaults on creation.
   - `evaluate`: per grouped fold, screen (using cached screenings), fit through `catboost_model.make_fit_fold(params)`, and predict each held-out animal's recordings. Compute per-animal AUPRC with `average_precision_score` on concatenated windows (research R3). Store `auprc_<animal>`, `fold_seconds` and `learning_rate_resolved` as configuration attributes as each fold ends. Ask the pruner only after fold 2.
   - `budget`, `run_chunk`, `configurations_table`, `top`.
-- [ ] T013 [US1] Implement `experiments/catboost_search.py` per [contracts/cli.md](contracts/cli.md).
+- [X] T013 [US1] Implement `experiments/catboost_search.py` per [contracts/cli.md](contracts/cli.md).
   - Prepare the cache and feature tables if they are missing. Load the training feature tables grouped by animal, and the grouped folds.
   - Call `search.open_search`. On a fingerprint mismatch, print the changed items and exit 1.
   - Report any interrupted configurations found on opening.
@@ -135,15 +135,15 @@ synthetic 8-animal recordings:
 
 ### Tests for User Story 2 (write first; they must fail)
 
-- [ ] T014 [P] [US2] Add to `tests/test_search.py`:
+- [X] T014 [P] [US2] Add to `tests/test_search.py`:
   - `top(study, 3)` with only 2 complete configurations returns 2.
   - `finals_ready(study)` returns false with a reason while another configuration may start, and also when the budget is spent with nothing completed. It returns true once the budget is spent and at least one configuration completed (contract `search`).
-- [ ] T015 [P] [US2] Extend `tests/test_loao.py` with an end-to-end final run on the synthetic 8-animal fixture: `loao.run(recs, tables, catboost_model.make_fit_fold({"iterations": 50, "depth": 4}))`. It gives 8 folds and one trace per recording, and a repeat gives identical per-animal tables and probabilities (SC-005).
+- [X] T015 [P] [US2] Extend `tests/test_loao.py` with an end-to-end final run on the synthetic 8-animal fixture: `loao.run(recs, tables, catboost_model.make_fit_fold({"iterations": 50, "depth": 4}))`. It gives 8 folds and one trace per recording, and a repeat gives identical per-animal tables and probabilities (SC-005).
 
 ### Implementation for User Story 2
 
-- [ ] T016 [US2] Add `finals_ready` to `src/mouse_seizure/search.py` per [contracts/library.md](contracts/library.md) `search`.
-- [ ] T017 [US2] Implement `experiments/catboost_finals.py` per [contracts/cli.md](contracts/cli.md).
+- [X] T016 [US2] Add `finals_ready` to `src/mouse_seizure/search.py` per [contracts/library.md](contracts/library.md) `search`.
+- [X] T017 [US2] Implement `experiments/catboost_finals.py` per [contracts/cli.md](contracts/cli.md).
   - Open the study read-only, without enqueueing. Check `finals_ready`, and exit 1 with the reason if it fails.
   - For each of `search.top(study, STAGE1.n_final)`, run `loao.run` over the 8 folds with `catboost_model.make_fit_fold(search.params_of(trial))`.
   - Print rank, configuration, search score, fold lines (as `catboost_loao.py` prints them) and the summary, labelled "selected maximum".
@@ -168,23 +168,23 @@ store. Confirm:
 
 ### Tests for User Story 3 (write first; they must fail)
 
-- [ ] T018 [P] [US3] Extend `tests/test_tracking.py`:
+- [X] T018 [P] [US3] Extend `tests/test_tracking.py`:
   - **`log_configuration`.** It creates a nested `search_config` run with tags `configuration`, `role` and `status`, the settings as params, and metrics `auprc_<animal>`, `score` (complete only) and `seconds`. The defaults configuration logs `role = defaults` and `learning_rate_resolved`.
   - **`log_search_summary`.** It sets every metric in `data-model.md` "Search summary" (`configurations_used`, `hours_used`, `n_complete`, `n_pruned`, `n_failed`, `n_interrupted`, `best_score`, `best_configuration`, `defaults_score`, `gain_over_defaults`, `budget_spent`). It writes `configurations.parquet` and `search_space.json`. Calling it twice overwrites them rather than duplicating.
   - **`log_cv(..., tags={...})`.** It adds the tags to the parent run. Feature 001 and 002 behaviour is unchanged without `tags`.
 
 ### Implementation for User Story 3
 
-- [ ] T019 [US3] Implement `log_configuration`, `log_search_summary` and the optional `tags` argument of `log_cv` in `src/mouse_seizure/tracking.py` (contract `tracking`; research R9).
-- [ ] T020 [US3] Wire logging into `experiments/catboost_search.py`.
+- [X] T019 [US3] Implement `log_configuration`, `log_search_summary` and the optional `tags` argument of `log_cv` in `src/mouse_seizure/tracking.py` (contract `tracking`; research R9).
+- [X] T020 [US3] Wire logging into `experiments/catboost_search.py`.
   - On study creation, open the `catboost-stage1` experiment and create the `search` run with the params of [contracts/run-record.md](contracts/run-record.md). Store its ID as `data-model.md` `Search.mlflow_run_id`.
   - Pass `on_end = log_configuration`. Log interrupted configurations found on opening.
   - Call `log_search_summary` at the end of every chunk.
-- [ ] T021 [US3] Wire logging into `experiments/catboost_finals.py`.
+- [X] T021 [US3] Wire logging into `experiments/catboost_finals.py`.
   - Log each final run with `tracking.log_cv`, using feature 002's params and artifacts plus the tags and params of `data-model.md` "Final run" (`search_run_id`, `selected_maximum`, `configuration`, `auprc_rank`, `search_score`, `search_fingerprint`, `catboost.<setting>`).
   - Skip a configuration whose final run already exists with the same `search_fingerprint` (search MLflow by tags).
   - Print each parent run ID.
-- [ ] T022 [US3] Rename `experiments/make_search_schematic.py` to `experiments/make_search_figures.py` with `git mv`, and update its docstring and the page's figure caption.
+- [X] T022 [US3] Rename `experiments/make_search_schematic.py` to `experiments/make_search_figures.py` with `git mv`, and update its docstring and the page's figure caption.
   - Add a search-history figure, written between new `<!-- figure:search-history -->` markers in `docs/search-strategy.html`.
   - The figure shows score by configuration number. Complete configurations are dots, pruned ones are hollow at their fold-2 running mean, and failed ones are crosses. The defaults and the top 3 are labelled.
   - It is drawn only when the study exists; otherwise the markers keep a placeholder (research R13).
@@ -199,12 +199,12 @@ page can show the search.
 
 **Purpose**: the long runs on the real data. They need Phases 2–5.
 
-- [ ] T023 [US1] Run `caffeinate -i uv run python experiments/catboost_search.py` until it reports the budget spent (expect 2 chunks).
+- [X] T023 [US1] Run `caffeinate -i uv run python experiments/catboost_search.py` until it reports the budget spent (expect 2 chunks).
   - During the first chunk, do the resume check: Ctrl-C partway through a configuration, then rerun. Confirm the interrupted configuration is reported and not counted, and the search continues (SC-002).
   - At the end, confirm: configuration 0 is the defaults; 0–4 were not pruned; at most 40 configurations; total time within 12 h plus one configuration (SC-001); and the defaults' score is reported beside the best (SC-003).
   - Record the top 3, the gain over defaults, and the counts of pruned and failed configurations.
-- [ ] T024 [US2] Run `caffeinate -i uv run python experiments/catboost_finals.py`. Confirm 3 final runs of 8 folds each, labelled selected maxima, and AUPRC above prevalence in every fold of every run (SC-008). Then run it again: all three must be skipped.
-- [ ] T025 [US3] Validate traceability with quickstart steps 5–6.
+- [X] T024 [US2] Run `caffeinate -i uv run python experiments/catboost_finals.py`. Confirm 3 final runs of 8 folds each, labelled selected maxima, and AUPRC above prevalence in every fold of every run (SC-008). Then run it again: all three must be skipped.
+- [X] T025 [US3] Validate traceability with quickstart steps 5–6.
   - `load_traces(parent_id)` gives 40 recordings and 8 animals for each final run (SC-004).
   - The search run lists every configuration in `configurations.parquet`, and each configuration has its nested run (SC-007).
   - Refitting the rank-1 configuration without logging reproduces its probabilities and per-animal metrics exactly (SC-005).
@@ -213,18 +213,18 @@ page can show the search.
 
 ## Phase 7: Polish and cross-cutting
 
-- [ ] T026 [P] Add the new terms to `docs/glossary.md`: configuration (with the note that Optuna calls it a trial, never a data segment), search, grouped fold, pruning, selected maximum, defaults configuration (Principle IX).
-- [ ] T027 [P] Update `README.md`.
+- [X] T026 [P] Add the new terms to `docs/glossary.md`: configuration (with the note that Optuna calls it a trial, never a data segment), search, grouped fold, pruning, selected maximum, defaults configuration (Principle IX).
+- [X] T027 [P] Update `README.md`.
   - Add `catboost_search.py`, `catboost_finals.py` and `make_search_figures.py` to "Running".
   - Add a short "Stage-1 search" section: 4 grouped folds, mean per-animal AUPRC, the budget, and the top 3 carried to stage 2.
   - Add the selected-maximum caveat, and link `docs/search-strategy.html`.
-- [ ] T028 Finish the explanatory page (FR-020, SC-009).
+- [X] T028 Finish the explanatory page (FR-020, SC-009).
   - Run `uv run python experiments/make_search_figures.py`, and confirm the schematic is unchanged and the search-history figure is drawn.
   - Fill the results section from the run records: the defaults' score against the best, the gain, a top-3 table (configuration, settings, search score, final-run AUPRC, event sensitivity, false alarms per hour), and the counts of pruned and failed configurations. Cite the search run ID and the three final run IDs.
   - Change the footer status from "planned".
-- [ ] T029 [P] Record the measured outcomes in `specs/003-catboost-stage1-search/research.md` under a new "R14. Outcomes": chunk count and wall time, minutes per configuration, pruned, failed and interrupted counts, gain over defaults, the top 3 and their settings, final-run times and summaries, and the run IDs.
-- [ ] T030 Run `ruff check --fix && ruff format` and `uv run pytest` from the repository root. Every check must be clean, and data-dependent tests may skip only when their caches are absent.
-- [ ] T031 Run [quickstart.md](quickstart.md) top to bottom. Report SC-001 to SC-009 as pass or fail with run IDs, then give the owner the git commands (the owner commits).
+- [X] T029 [P] Record the measured outcomes in `specs/003-catboost-stage1-search/research.md` under a new "R14. Outcomes": chunk count and wall time, minutes per configuration, pruned, failed and interrupted counts, gain over defaults, the top 3 and their settings, final-run times and summaries, and the run IDs.
+- [X] T030 Run `ruff check --fix && ruff format` and `uv run pytest` from the repository root. Every check must be clean, and data-dependent tests may skip only when their caches are absent.
+- [X] T031 Run [quickstart.md](quickstart.md) top to bottom. Report SC-001 to SC-009 as pass or fail with run IDs, then give the owner the git commands (the owner commits).
 
 ---
 

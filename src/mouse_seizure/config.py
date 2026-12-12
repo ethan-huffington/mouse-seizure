@@ -156,3 +156,77 @@ SCREENING = ScreeningParams()
 def features_settings() -> dict:
     """Settings that determine the feature-table cache."""
     return {"features_version": FEATURES_VERSION, **window_settings()}
+
+
+# --- Stage-1 search (feature 003) --------------------------------------------
+
+OPTUNA_DIR = ROOT / "artifacts" / "optuna"
+"""Optuna SQLite studies (gitignored; never committed)."""
+
+
+@dataclass(frozen=True)
+class Stage1Params:
+    """The CatBoost stage-1 search (003 spec FR-001 to FR-012; research R2, R6, R7)."""
+
+    study_name: str = "catboost-stage1"
+    experiment: str = "catboost-stage1"
+    group_size: int = 2
+    """Animals held out together per search fold (owner's decision: 4 folds of 2)."""
+    max_configurations: int = 40
+    max_hours: float = 12.0
+    chunk_hours: float = 8.0
+    prune_n_startup: int = 5
+    prune_at_fold: int = 2
+    sampler_seed: int = 0
+    n_final: int = 3
+    """Top configurations that get a full 8-fold LOAO run (owner's decision, FR-012)."""
+
+    def as_dict(self) -> dict:
+        return asdict(self)
+
+
+STAGE1 = Stage1Params()
+
+
+@dataclass(frozen=True)
+class SearchDim:
+    """One searched CatBoost setting."""
+
+    name: str
+    kind: str
+    """``int``, ``float`` or ``categorical``."""
+    low: float | None = None
+    high: float | None = None
+    log: bool = False
+    choices: tuple = ()
+
+    def as_dict(self) -> dict:
+        return asdict(self)
+
+
+STAGE1_SPACE: tuple[SearchDim, ...] = (
+    SearchDim("depth", "int", 4, 10),
+    SearchDim("learning_rate", "float", 0.02, 0.3, log=True),
+    SearchDim("iterations", "int", 200, 1500, log=True),
+    SearchDim("l2_leaf_reg", "float", 1.0, 30.0, log=True),
+    SearchDim("random_strength", "float", 0.1, 10.0, log=True),
+    SearchDim("subsample", "float", 0.5, 1.0),
+    SearchDim(
+        "auto_class_weights",
+        "categorical",
+        choices=("None", "Balanced", "SqrtBalanced"),
+    ),
+)
+"""003 research R4. ``min_data_in_leaf`` is absent: CatBoost ignores it for its default
+symmetric trees. ``"None"`` in ``auto_class_weights`` means unweighted."""
+
+
+def stage1_settings() -> dict:
+    """Everything except code and data that the search fingerprint covers (research R7)."""
+    return {
+        "stage1": STAGE1.as_dict(),
+        "space": [d.as_dict() for d in STAGE1_SPACE],
+        "screening": SCREENING.as_dict(),
+        "catboost": dict(CATBOOST),
+        "features_version": FEATURES_VERSION,
+    }

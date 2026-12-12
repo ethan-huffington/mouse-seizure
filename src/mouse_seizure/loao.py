@@ -23,6 +23,26 @@ class Fold:
     evaluation_animal: str
     training_animals: tuple[str, ...]
 
+    @property
+    def held_out(self) -> tuple[str, ...]:
+        return (self.evaluation_animal,)
+
+    @property
+    def name(self) -> str:
+        return self.evaluation_animal
+
+
+@dataclass(frozen=True)
+class GroupFold:
+    """A fold holding out several animals together (003: search folds of 2 animals)."""
+
+    held_out: tuple[str, ...]
+    training_animals: tuple[str, ...]
+
+    @property
+    def name(self) -> str:
+        return "+".join(self.held_out)
+
 
 @dataclass(frozen=True)
 class FoldFit:
@@ -73,6 +93,22 @@ def folds(animal_ids: list[str]) -> list[Fold]:
         raise ValueError(f"LOAO accepts training animals only, got: {', '.join(bad)}")
     animals = sorted(set(animal_ids))
     return [Fold(a, tuple(b for b in animals if b != a)) for a in animals]
+
+
+def grouped_folds(animal_ids: list[str], size: int) -> list[GroupFold]:
+    """Sorted animals cut into consecutive groups of ``size``; one fold per group."""
+    bad = [a for a in animal_ids if not a.startswith("train_")]
+    if bad:
+        raise ValueError(
+            f"grouped folds accept training animals only, got: {', '.join(bad)}"
+        )
+    animals = sorted(set(animal_ids))
+    if len(animals) % size:
+        raise ValueError(
+            f"{len(animals)} animals are not divisible into groups of {size}"
+        )
+    groups = [tuple(animals[i : i + size]) for i in range(0, len(animals), size)]
+    return [GroupFold(g, tuple(a for a in animals if a not in g)) for g in groups]
 
 
 def _check_training_only(recordings: list) -> None:

@@ -16,10 +16,13 @@ Feature specs: `specs/`.
 
 ```bash
 uv run pytest
-caffeinate -i uv run python experiments/prepare_data.py   # prepare and cache all recordings
-caffeinate -i uv run python experiments/skeleton_loao.py  # 8-fold LOAO, logged to MLflow
-caffeinate -i uv run python experiments/compute_features.py  # build or reuse feature tables
-caffeinate -i uv run python experiments/catboost_loao.py     # screening + CatBoost LOAO
+caffeinate -s uv run python experiments/prepare_data.py   # prepare and cache all recordings
+caffeinate -s uv run python experiments/skeleton_loao.py  # 8-fold LOAO, logged to MLflow
+caffeinate -s uv run python experiments/compute_features.py  # build or reuse feature tables
+caffeinate -s uv run python experiments/catboost_loao.py     # screening + CatBoost LOAO
+caffeinate -s uv run python experiments/catboost_search.py   # stage-1 search; rerun to resume
+caffeinate -s uv run python experiments/catboost_finals.py   # top 3: full LOAO each
+uv run python experiments/make_search_figures.py             # figures in docs/search-strategy.html
 uv run mlflow ui --backend-store-uri sqlite:///artifacts/mlflow/mlflow.db
 ```
 
@@ -45,6 +48,27 @@ features.
 **Caveat.** The candidate list was chosen with the help of v1's ablations, which used these
 same 8 training animals. The LOAO numbers are therefore mildly optimistic. The test split
 is unaffected.
+
+## Stage-1 search
+
+CatBoost's settings are tuned against AUPRC before any post-processing is tuned
+(constitution Principle III). The reasons, and the risk of splitting the two, are
+explained in [docs/search-strategy.html](docs/search-strategy.html).
+
+- **Folds.** 4 grouped folds, each holding out a fixed pair of training animals and
+  training on the other 6. Screening runs inside each fold, as in LOAO.
+- **Score.** The mean of the 8 per-animal AUPRCs, each animal scored once, in the fold that
+  held it out.
+- **Budget.** 40 configurations or 12 h, in chunks of at most 8 h. Configuration 0 is
+  CatBoost's defaults. Optuna's TPE sampler (seeded) proposes the rest, and poor ones are
+  pruned after 2 folds. The search resumes where it stopped, and refuses to resume if the
+  code or settings changed.
+- **Final runs.** The top 3 configurations each get a full 8-fold LOAO run, logged with
+  traces. Stage 2 chooses among them on event-level results.
+
+**Caveat.** The settings were chosen on the same 8 animals that LOAO then scores, so each
+final run is a *selected maximum*: optimistic by construction, and labelled as such. Only
+the test split gives an unselected number.
 
 ## Scoring
 

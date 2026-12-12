@@ -63,6 +63,28 @@ for data segments.
 - **Prevalence**: the fraction of windows labelled seizure. It is the AUPRC that a
   classifier with no skill would score.
 
+## Tuning
+
+- **Search**: the stage-1 hunt for CatBoost settings (feature 003). It scores each set of
+  settings against AUPRC on grouped folds, within a fixed budget, and is resumable across
+  sessions. Stage 2 (post-processing against event F1) is a separate step.
+- **Configuration**: one set of model settings tried by the search, numbered from 0.
+  Optuna calls it a *trial*; in this project that word is used only in that API sense,
+  never for a data segment.
+- **Defaults configuration**: configuration 0, CatBoost's own defaults as feature 002 ran
+  them. Every other configuration is compared with it.
+- **Grouped fold**: a search fold that holds out a fixed pair of animals and trains on the
+  other 6. The 8 training animals make 4 grouped folds. They are coarser than LOAO folds
+  and are used only to rank configurations (Principle II).
+- **Search score**: the mean of the 8 training animals' AUPRCs, each animal scored once
+  in the grouped fold that held it out.
+- **Pruning**: stopping a configuration after 2 of its 4 grouped folds when its running
+  score is below the median of earlier configurations at the same point. A pruned
+  configuration counts toward the budget but cannot be selected.
+- **Selected maximum**: a LOAO result for settings that were chosen on the same 8 animals.
+  It is optimistic by construction and is always labelled as such. Only the test split
+  gives an unselected number.
+
 ## Metrics
 
 - **Sample-level**: compares masks point by point on a common time grid.
@@ -73,8 +95,8 @@ for data segments.
   recording. Headline metric.
 - **Burden**: seizure events per hour for one animal. *Burden error* is predicted burden
   minus annotated burden.
-- **AUPRC**: area under the precision–recall curve of window probabilities. A diagnostic
-  only.
+- **AUPRC**: area under the precision–recall curve of window probabilities. The stage-1
+  search score; otherwise a diagnostic, never a headline metric.
 - **Cohen's κ**: sample-level agreement with the single annotator. There is no
   human–human ceiling to compare it with.
 

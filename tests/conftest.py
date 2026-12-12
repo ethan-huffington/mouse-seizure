@@ -57,6 +57,7 @@ def tmp_dirs(tmp_path, monkeypatch) -> dict[str, Path]:
         "PREPARED_DIR": tmp_path / "prepared",
         "WINDOWS_DIR": tmp_path / "windows",
         "FEATURE_TABLES_DIR": tmp_path / "feature_tables",
+        "OPTUNA_DIR": tmp_path / "optuna",
         "MLFLOW_DIR": tmp_path / "mlflow",
     }
     for name, path in dirs.items():

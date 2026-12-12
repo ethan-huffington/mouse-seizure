@@ -5,7 +5,7 @@ import pytest
 from tsfresh.feature_selection.relevance import calculate_relevance_table
 
 from mouse_seizure import config
-from mouse_seizure.loao import Fold
+from mouse_seizure.loao import Fold, GroupFold
 from mouse_seizure.screening import matched_sample, screen_fold
 
 ANIMALS = [f"train_M{i}" for i in (1, 2, 3, 4, 5, 6, 8)]
@@ -168,3 +168,27 @@ def test_evaluation_animal_is_refused() -> None:
     training["train_M9"] = [_table("train_M9", 99)]
     with pytest.raises(ValueError, match="evaluation animal"):
         screen_fold(FOLD, training)
+
+
+GROUP = GroupFold(
+    ("train_M1", "train_M2"),
+    tuple(a for a in ANIMALS if a not in ("train_M1", "train_M2")) + ("train_M9",),
+)
+
+
+def _group_training() -> dict[str, list[pl.DataFrame]]:
+    return {a: [_table(a, seed=k)] for k, a in enumerate(GROUP.training_animals)}
+
+
+def test_screen_group_fold() -> None:
+    s = screen_fold(GROUP, _group_training())
+    assert s.selected == ("good",)
+    assert set(s.table["evaluation_animal"]) == {"train_M1+train_M2"}
+    assert s.table["training_animal"].n_unique() == 6
+
+
+def test_group_fold_refuses_held_out_animals() -> None:
+    training = _group_training()
+    training["train_M2"] = [_table("train_M2", 99)]
+    with pytest.raises(ValueError, match="train_M1\\+train_M2"):
+        screen_fold(GROUP, training)
