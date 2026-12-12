@@ -48,32 +48,36 @@ its budget with one best configuration.
 
 ---
 
-### User Story 2 - The best settings produce tuned out-of-fold traces (Priority: P1)
+### User Story 2 - The top three configurations produce tuned out-of-fold traces (Priority: P1)
 
-After the search, the researcher runs the best configuration once under full 8-fold LOAO.
-This produces the tuned model's out-of-fold traces, per-animal metrics and summary, in
-feature 002's layout, so the stage-2 search can load them.
+After the search, the researcher runs each of the three best configurations once under
+full 8-fold LOAO. This produces each one's out-of-fold traces, per-animal metrics and
+summary, in feature 002's layout, so the stage-2 search can load all three.
 
 **Why this priority**: The stage-2 search needs these traces. Principle II requires the
-reported development number to come from full 8-fold LOAO.
+reported development number to come from full 8-fold LOAO. Three trace sets rather than
+one let stage 2 check whether ranking by AUPRC also ranks by event-level performance
+after post-processing. AUPRC is blind to the time order of a trace, so the
+configuration with the best AUPRC is not guaranteed to be best for events (owner's
+decision, 2026-12-11; explained in `docs/search-strategy.html`).
 
-**Independent Test**: Run the final cross-validation with the best configuration. Confirm
-8 folds, one trace per training recording, and that the traces load from the run's
+**Independent Test**: Run the final cross-validations. Confirm three runs, each with 8
+folds and one trace per training recording, and that each run's traces load from its
 identifier alone, exactly as for feature 002.
 
 **Acceptance Scenarios**:
 
-1. **Given** a finished search, **When** the final run executes, **Then** it uses exactly
-   the best configuration's settings and feature 002's screening, event formation and
-   scoring, unchanged.
-2. **Given** the final run, **When** its traces are requested by its run identifier,
+1. **Given** a finished search, **When** the final runs execute, **Then** they use exactly
+   the settings of the three highest-scoring completed configurations, with feature
+   002's screening, event formation and scoring unchanged.
+2. **Given** any final run, **When** its traces are requested by its run identifier,
    **Then** all 40 training recordings' traces are returned, each tagged with recording
    and animal.
-3. **Given** the final run, **When** its summary is reported, **Then** it sits beside
-   feature 002's untuned run (AUPRC, event sensitivity, false alarms per hour). It is
-   labelled as a selected maximum (Principle II).
-4. **Given** the final run is repeated with the same code, data and best settings,
-   **When** the results are compared, **Then** they are identical.
+3. **Given** the final runs, **When** their summaries are reported, **Then** they sit
+   beside feature 002's untuned run (AUPRC, event sensitivity, false alarms per hour).
+   Each is labelled as a selected maximum (Principle II).
+4. **Given** a final run is repeated with the same code, data and settings, **When** the
+   results are compared, **Then** they are identical.
 
 ---
 
@@ -119,6 +123,8 @@ configuration.
   rather than scored on fewer animals.
 - **The best configuration is feature 002's defaults.** That is a valid result, reported as
   a finding: tuning did not help.
+- **Fewer than three configurations complete.** Every completed configuration gets a final
+  run, and the shortfall is reported.
 - **The search's code or data changes between chunks.** Resuming refuses to continue and
   says so. A new search must be started, so one search never mixes evaluations.
 
@@ -168,16 +174,22 @@ configuration.
 
 **Final run**
 
-- **FR-012**: After the search, one full 8-fold LOAO run with the best configuration MUST
-  produce per-animal metrics, the summary and one out-of-fold trace per training
-  recording. It MUST use feature 002's screening and feature 001's event formation and
-  scoring, unchanged.
-- **FR-013**: The final run's traces MUST be retrievable from its run identifier alone, in
+- **FR-012**: After the search, each of the 3 highest-scoring completed configurations
+  (all completed ones if fewer than 3) MUST get one full 8-fold LOAO run. Each run
+  produces per-animal metrics, the summary and one out-of-fold trace per training
+  recording. Each MUST use feature 002's screening and feature 001's event formation and
+  scoring, unchanged. Rationale: the stage-2 search tunes post-processing on all three
+  and reports whether the AUPRC ranking matches the event-F1 ranking after
+  post-processing (owner's decision, 2026-12-11).
+- **FR-013**: Each final run's traces MUST be retrievable from its run identifier alone, in
   feature 002's layout, so the stage-2 search can use them without refitting.
-- **FR-014**: The final run's summary MUST be labelled a selected maximum, and MUST NOT be
+- **FR-014**: Each final run's summary MUST be labelled a selected maximum, and MUST NOT be
   presented as the generalisation estimate (Principle II).
-- **FR-015**: The final run MUST be deterministic: a repeat with the same best settings
+- **FR-015**: The final runs MUST be deterministic: a repeat with the same settings
   reproduces every probability and metric exactly.
+- **FR-015a**: Choosing which of the three goes forward is not part of this feature. That
+  choice belongs to the stage-2 search, under a rule fixed in its specification before
+  its results are seen.
 
 **Tracking**
 
@@ -186,12 +198,23 @@ configuration.
   wall time and code version.
 - **FR-017**: The search MUST have a summary record with the search space, the budget,
   budget used, the best configuration, its score and the default configuration's score.
-- **FR-018**: The final run MUST record which search and which configuration it came from.
+- **FR-018**: Each final run MUST record which search and which configuration it came
+  from, and that configuration's AUPRC rank (1 to 3) in the search.
 
 **Scope**
 
 - **FR-019**: No post-processing tuning (stage 2), no change to the candidate features or
   the screening rule, no U-Net and no test-split evaluation are part of this feature.
+
+**Explanation**
+
+- **FR-020**: The project MUST include a standalone explanatory page in v2's HTML style
+  (Principle IX), shared with later pages through one stylesheet. It MUST explain why the
+  model and post-processing are tuned separately, what AUPRC can and cannot see, where
+  the split can cost performance (pruning, choosing the winner), the top-3 check and its
+  possible outcomes, and why a joint search was not chosen. Its figure MUST be generated
+  by the project's own code (Principle IX). When the search and final runs complete,
+  their results MUST be added to the page with their run identifiers (Principle VIII).
 
 ### Key Entities
 
@@ -200,9 +223,10 @@ configuration.
 - **Search space**: the settings searched and their ranges.
 - **Search**: the persisted record of all configurations under one budget and one fixed
   code and data version. It is resumable.
-- **Best configuration**: the completed configuration with the highest score.
-- **Tuned out-of-fold trace set**: the 40 traces from the final run, the input to the
-  stage-2 search.
+- **Best configuration**: the completed configuration with the highest score. The top
+  three by score each get a final run.
+- **Tuned out-of-fold trace set**: the 40 traces from one final run. There are three, one
+  per top configuration, and they are the input to the stage-2 search.
 
 ## Success Criteria *(mandatory)*
 
@@ -215,16 +239,19 @@ configuration.
 - **SC-003**: The first configuration is feature 002's defaults. The search summary
   reports the best score and the defaults' score side by side, so the gain from tuning
   (which may be zero) is stated as a number.
-- **SC-004**: All 40 tuned out-of-fold traces load from the final run's identifier alone,
-  with no refitting.
-- **SC-005**: Re-running the final run with the same best settings reproduces every
-  probability and metric exactly.
+- **SC-004**: For each of the three final runs, all 40 tuned out-of-fold traces load from
+  that run's identifier alone, with no refitting.
+- **SC-005**: Re-running a final run with the same settings reproduces every probability
+  and metric exactly.
 - **SC-006**: An automated check confirms that no configuration's screening or training
   read its held-out animals' windows, and that no test-split recording was used.
 - **SC-007**: 100% of configurations, the search summary and the final run's metrics can
   be found in the tracking store, with settings and code version.
-- **SC-008**: In every fold of the final run, AUPRC exceeds the evaluation animal's seizure
-  prevalence. A miss is reported as a finding.
+- **SC-008**: In every fold of every final run, AUPRC exceeds the evaluation animal's
+  seizure prevalence. A miss is reported as a finding.
+- **SC-009**: The explanatory page exists, and its figure is reproduced exactly by
+  rerunning the project's generator. After the runs, every result it states carries its
+  run identifier.
 
 ## Assumptions
 
@@ -256,3 +283,9 @@ configuration.
   the proposer's state depends on the history. The final run is deterministic either
   way.
 - Event metrics at the fixed 0.5 threshold remain provisional until the stage-2 search.
+- Three final runs cost about 75 minutes (about 25 minutes each), against 25 for one. That
+  is the price of measuring whether AUPRC picks the best model for events.
+- Pruning can also discard a configuration that would have been good for events. That
+  risk is judged low, because it needs a clearly worse ranking to give better events. It
+  is accepted, not checked: checking it would mean scoring every configuration on
+  events.

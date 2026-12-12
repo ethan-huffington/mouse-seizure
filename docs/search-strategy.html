@@ -1,0 +1,607 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Why the model and the threshold are tuned separately</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="wrap">
+
+  <header class="masthead">
+    <p class="eyebrow">Method notes &middot; 01 &middot; features 003&ndash;004</p>
+    <h1>Why the model and the threshold are tuned separately</h1>
+    <p class="standfirst">
+      A seizure detector has two parts that can be tuned: the model that scores each 2-second
+      window, and the post-processing that turns those scores into seizure events. v2 tunes
+      them in two separate searches. This page explains why that works, where it can go
+      wrong, and the check that tells us whether it went wrong.
+    </p>
+    <dl class="facts">
+      <div class="fact"><dt>Stage 1 tunes</dt><dd>the model</dd></div>
+      <div class="fact"><dt>Stage 1 score</dt><dd>AUPRC</dd></div>
+      <div class="fact"><dt>Stage 2 tunes</dt><dd>post-processing</dd></div>
+      <div class="fact"><dt>Stage 2 score</dt><dd>event F1</dd></div>
+      <div class="fact"><dt>Carried to stage 2</dt><dd>top 3 models</dd></div>
+    </dl>
+  </header>
+
+  <section>
+    <h2>Two questions, asked in order</h2>
+    <p class="lede">
+      Every detection passes through the same chain: the model gives each window a
+      probability, the probabilities form a <em>trace</em> over time, and event formation
+      turns the trace into a list of seizures with start and end times. The two stages ask
+      two different questions about that chain.
+    </p>
+
+    <div class="stages">
+      <div class="stage">
+        <div class="stage-num">1</div>
+        <div class="stage-body">
+          <h3>How well does the model rank windows?</h3>
+          <p class="goal">
+            The search tries up to 40 model <em>configurations</em> (sets of settings such
+            as tree depth, learning rate and number of trees). Each one is scored by
+            cross-validation over the 8 training animals. The score is AUPRC: how
+            consistently the model gives seizure windows higher probabilities than
+            non-seizure windows. No threshold is involved.
+          </p>
+          <div class="io">
+            <span class="chip"><b>in</b> feature tables</span>
+            <span class="chip"><b>tunes</b> model settings</span>
+            <span class="chip"><b>score</b> mean per-animal AUPRC</span>
+            <span class="chip"><b>out</b> out-of-fold traces</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="stage keystone">
+        <div class="stage-num">2</div>
+        <div class="stage-body">
+          <h3>How should a trace become events?</h3>
+          <p class="goal">
+            The search tunes event formation: the on and off thresholds, smoothing, the
+            merge gap and the minimum event duration. It works on the traces saved by
+            stage 1 and never refits the model, so each candidate setting takes seconds.
+            The score is event F1, which counts whole seizures found and false alarms made.
+          </p>
+          <div class="io">
+            <span class="chip"><b>in</b> saved traces</span>
+            <span class="chip"><b>tunes</b> thresholds, gaps, durations</span>
+            <span class="chip"><b>score</b> event F1</span>
+            <span class="chip"><b>out</b> events, burden</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <p class="pivot">
+      <b>Why bother splitting them?</b> v1's central finding was that event-level
+      performance is decided by post-processing far more than by the classifier. With
+      two separate searches, that claim can be measured instead of assumed: stage 1 shows
+      how much tuning the model is worth, and stage 2 shows how much tuning the
+      post-processing is worth.
+    </p>
+  </section>
+
+  <section>
+    <h2>What AUPRC measures</h2>
+    <p>
+      AUPRC (area under the precision&ndash;recall curve) takes every window's probability
+      and its label, seizure or not, and sorts the windows from most to least confident.
+      It then walks down that list asking, at every possible cut-off, two questions: of
+      the windows above the cut-off, how many are really seizure (<b>precision</b>)? Of
+      all seizure windows, how many are above it (<b>recall</b>)? The area under that
+      curve summarises every threshold at once.
+    </p>
+    <p>
+      That is why stage 1 needs no threshold. A threshold is one cut-off on the sorted
+      list, and AUPRC has already looked at all of them. A model with a better ranking
+      gives stage 2 more to work with, whatever threshold stage 2 picks.
+    </p>
+    <p>
+      AUPRC is a good fit for this data because seizures are rare: about 4% of windows.
+      A model that knows nothing scores about 0.04, the <em>prevalence</em>, rather than
+      the 0.5 a chance ROC curve would give, so a high AUPRC cannot come from the easy
+      non-seizure majority.
+    </p>
+  </section>
+
+  <section>
+    <h2>What AUPRC cannot see: time</h2>
+    <p class="lede">
+      AUPRC only ever sees a bag of (probability, label) pairs. It does not know which
+      window came before which. But event formation works on the trace <em>in time
+      order</em>, so two models with the same AUPRC can produce different events.
+    </p>
+
+    <figure>
+      <div class="scroller">
+        <!-- figure:auprc-time -->
+        <svg viewBox="0 0 720 420" role="img"
+             aria-label="Two traces with identical window probabilities in different time order. Trace A, with isolated low and high values, gives one predicted event matching the annotated seizure. Trace B, with the same values gathered into runs, splits the seizure into fragments and adds a false alarm. AUPRC is identical for both.">
+
+          <text x="60.0" y="12" font-family="Archivo, sans-serif" font-size="14"
+                font-weight="600" fill="var(--ink)">A · values as the model ordered them</text>
+          <text x="60.0" y="30" font-family="IBM Plex Mono, monospace"
+                font-size="11.5" fill="var(--ink-2)">AUPRC 0.953 · 1 predicted event · false alarms 0 · event F1 1.00</text>
+          <rect x="273.3" y="44" width="160.0"
+                height="110.0" fill="var(--signal-dim)"></rect>
+          <line x1="60.0" y1="99.0" x2="700.0" y2="99.0" stroke="currentColor"
+                stroke-dasharray="4 3" opacity="0.6"></line>
+          <text x="52.0" y="103.0" text-anchor="end" font-family="IBM Plex Mono, monospace"
+                font-size="10" fill="currentColor">0.5</text>
+          <text x="52.0" y="48.0" text-anchor="end" font-family="IBM Plex Mono, monospace"
+                font-size="10" fill="currentColor">1</text>
+          <text x="52.0" y="158.0" text-anchor="end" font-family="IBM Plex Mono, monospace"
+                font-size="10" fill="currentColor">0</text>
+          <line x1="60.0" y1="154.0" x2="700.0" y2="154.0" stroke="currentColor" opacity="0.35"></line>
+          <text x="278.3" y="148.0" font-family="IBM Plex Mono, monospace"
+                font-size="10" fill="var(--signal)">annotated seizure</text>
+<circle cx="70.7" cy="144.8" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="76.0" cy="145.6" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="81.3" cy="143.1" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="86.7" cy="144.9" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="92.0" cy="147.0" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="97.3" cy="144.0" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="102.7" cy="71.5" r="2.6" fill="var(--ember)" opacity="1"></circle>
+<circle cx="108.0" cy="142.1" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="113.3" cy="147.5" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="118.7" cy="149.4" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="124.0" cy="147.3" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="129.3" cy="145.1" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="134.7" cy="152.9" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="140.0" cy="145.9" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="145.3" cy="149.3" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="150.7" cy="147.6" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="156.0" cy="71.5" r="2.6" fill="var(--ember)" opacity="1"></circle>
+<circle cx="161.3" cy="146.2" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="166.7" cy="143.8" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="172.0" cy="141.8" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="177.3" cy="145.6" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="182.7" cy="140.7" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="188.0" cy="147.4" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="193.3" cy="144.0" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="198.7" cy="142.2" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="204.0" cy="144.9" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="209.3" cy="71.5" r="2.6" fill="var(--ember)" opacity="1"></circle>
+<circle cx="214.7" cy="148.2" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="220.0" cy="146.7" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="225.3" cy="144.5" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="230.7" cy="148.5" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="236.0" cy="145.9" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="241.3" cy="145.7" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="246.7" cy="143.4" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="252.0" cy="144.5" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="257.3" cy="144.0" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="262.7" cy="147.4" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="268.0" cy="145.6" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="273.3" cy="142.6" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="278.7" cy="55.6" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="284.0" cy="132.0" r="2.6" fill="var(--ember)" opacity="1"></circle>
+<circle cx="289.3" cy="55.5" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="294.7" cy="56.1" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="300.0" cy="57.9" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="305.3" cy="132.0" r="2.6" fill="var(--ember)" opacity="1"></circle>
+<circle cx="310.7" cy="61.5" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="316.0" cy="55.7" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="321.3" cy="54.0" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="326.7" cy="132.0" r="2.6" fill="var(--ember)" opacity="1"></circle>
+<circle cx="332.0" cy="56.2" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="337.3" cy="59.3" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="342.7" cy="64.5" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="348.0" cy="132.0" r="2.6" fill="var(--ember)" opacity="1"></circle>
+<circle cx="353.3" cy="58.3" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="358.7" cy="64.8" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="364.0" cy="59.2" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="369.3" cy="132.0" r="2.6" fill="var(--ember)" opacity="1"></circle>
+<circle cx="374.7" cy="58.2" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="380.0" cy="64.4" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="385.3" cy="62.7" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="390.7" cy="132.0" r="2.6" fill="var(--ember)" opacity="1"></circle>
+<circle cx="396.0" cy="64.4" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="401.3" cy="54.8" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="406.7" cy="132.0" r="2.6" fill="var(--ember)" opacity="1"></circle>
+<circle cx="412.0" cy="59.4" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="417.3" cy="61.4" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="422.7" cy="132.0" r="2.6" fill="var(--ember)" opacity="1"></circle>
+<circle cx="428.0" cy="56.1" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="433.3" cy="143.1" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="438.7" cy="152.5" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="444.0" cy="145.0" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="449.3" cy="142.9" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="454.7" cy="141.9" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="460.0" cy="147.2" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="465.3" cy="139.2" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="470.7" cy="149.6" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="476.0" cy="147.4" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="481.3" cy="142.1" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="486.7" cy="145.0" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="492.0" cy="138.6" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="497.3" cy="144.6" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="502.7" cy="147.3" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="508.0" cy="146.4" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="513.3" cy="148.8" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="518.7" cy="149.4" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="524.0" cy="143.1" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="529.3" cy="143.3" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="534.7" cy="140.9" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="540.0" cy="147.7" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="545.3" cy="71.5" r="2.6" fill="var(--ember)" opacity="1"></circle>
+<circle cx="550.7" cy="146.1" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="556.0" cy="140.0" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="561.3" cy="146.6" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="566.7" cy="147.6" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="572.0" cy="144.4" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="577.3" cy="141.8" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="582.7" cy="144.7" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="588.0" cy="147.1" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="593.3" cy="149.6" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="598.7" cy="71.5" r="2.6" fill="var(--ember)" opacity="1"></circle>
+<circle cx="604.0" cy="143.5" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="609.3" cy="141.9" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="614.7" cy="145.7" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="620.0" cy="148.7" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="625.3" cy="142.3" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="630.7" cy="149.4" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="636.0" cy="147.6" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="641.3" cy="143.2" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="646.7" cy="152.6" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="652.0" cy="71.5" r="2.6" fill="var(--ember)" opacity="1"></circle>
+<circle cx="657.3" cy="147.1" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="662.7" cy="144.8" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="668.0" cy="145.4" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="673.3" cy="144.5" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="678.7" cy="142.9" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="684.0" cy="147.7" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="689.3" cy="140.5" r="1.8" fill="currentColor" opacity="0.45"></circle>
+          <polyline points="60.5,144.8 61.6,144.8 62.7,144.8 63.7,144.8 64.8,144.8 65.9,145.2 66.9,145.2 68.0,145.2 69.1,145.2 70.1,145.2 71.2,144.5 72.3,144.5 73.3,144.5 74.4,144.5 75.5,144.5 76.5,144.6 77.6,144.6 78.7,144.6 79.7,144.6 80.8,144.6 81.9,145.1 82.9,145.1 84.0,145.1 85.1,145.1 86.1,145.1 87.2,144.7 88.3,144.7 89.3,144.7 90.4,144.7 91.5,144.7 92.5,126.8 93.6,126.8 94.7,126.8 95.7,126.8 96.8,126.8 97.9,126.1 98.9,126.1 100.0,126.1 101.1,126.1 102.1,126.1 103.2,126.3 104.3,126.3 105.3,126.3 106.4,126.3 107.5,126.3 108.5,127.6 109.6,127.6 110.7,127.6 111.7,127.6 112.8,127.6 113.9,146.6 114.9,146.6 116.0,146.6 117.1,146.6 118.1,146.6 119.2,147.3 120.3,147.3 121.3,147.3 122.4,147.3 123.5,147.3 124.5,148.6 125.6,148.6 126.7,148.6 127.7,148.6 128.8,148.6 129.9,147.8 130.9,147.8 132.0,147.8 133.1,147.8 134.1,147.8 135.2,148.3 136.3,148.3 137.3,148.3 138.4,148.3 139.5,148.3 140.5,148.9 141.6,148.9 142.7,148.9 143.7,148.9 144.8,148.9 145.9,128.6 146.9,128.6 148.0,128.6 149.1,128.6 150.1,128.6 151.2,128.7 152.3,128.7 153.3,128.7 154.4,128.7 155.5,128.7 156.5,127.3 157.6,127.3 158.7,127.3 159.7,127.3 160.8,127.3 161.9,125.8 162.9,125.8 164.0,125.8 165.1,125.8 166.1,125.8 167.2,144.4 168.3,144.4 169.3,144.4 170.4,144.4 171.5,144.4 172.5,143.0 173.6,143.0 174.7,143.0 175.7,143.0 176.8,143.0 177.9,143.9 178.9,143.9 180.0,143.9 181.1,143.9 182.1,143.9 183.2,144.4 184.3,144.4 185.3,144.4 186.4,144.4 187.5,144.4 188.5,143.6 189.6,143.6 190.7,143.6 191.7,143.6 192.8,143.6 193.9,144.6 194.9,144.6 196.0,144.6 197.1,144.6 198.1,144.6 199.2,125.7 200.3,125.7 201.3,125.7 202.4,125.7 203.5,125.7 204.5,126.7 205.6,126.7 206.7,126.7 207.7,126.7 208.8,126.7 209.9,127.8 210.9,127.8 212.0,127.8 213.1,127.8 214.1,127.8 215.2,127.7 216.3,127.7 217.3,127.7 218.4,127.7 219.5,127.7 220.5,147.0 221.6,147.0 222.7,147.0 223.7,147.0 224.8,147.0 225.9,146.4 226.9,146.4 228.0,146.4 229.1,146.4 230.1,146.4 231.2,146.2 232.3,146.2 233.3,146.2 234.4,146.2 235.5,146.2 236.5,145.9 237.6,145.9 238.7,145.9 239.7,145.9 240.8,145.9 241.9,144.9 242.9,144.9 244.0,144.9 245.1,144.9 246.1,144.9 247.2,144.4 248.3,144.4 249.3,144.4 250.4,144.4 251.5,144.4 252.5,144.8 253.6,144.8 254.7,144.8 255.7,144.8 256.8,144.8 257.9,145.4 258.9,145.4 260.0,145.4 261.1,145.4 262.1,145.4 263.2,144.9 264.3,144.9 265.3,144.9 266.4,144.9 267.5,144.9 268.5,122.8 269.6,122.8 270.7,122.8 271.7,122.8 272.8,122.8 273.9,119.0 274.9,119.0 276.0,119.0 277.1,119.0 278.1,119.0 279.2,96.4 280.3,96.4 281.3,96.4 282.4,96.4 283.5,96.4 284.5,74.8 285.6,74.8 286.7,74.8 287.7,74.8 288.8,74.8 289.9,75.4 290.9,75.4 292.0,75.4 293.1,75.4 294.1,75.4 295.2,75.4 296.3,75.4 297.3,75.4 298.4,75.4 299.5,75.4 300.5,76.9 301.6,76.9 302.7,76.9 303.7,76.9 304.8,76.9 305.9,76.8 306.9,76.8 308.0,76.8 309.1,76.8 310.1,76.8 311.2,75.8 312.3,75.8 313.3,75.8 314.4,75.8 315.5,75.8 316.5,75.8 317.6,75.8 318.7,75.8 319.7,75.8 320.8,75.8 321.9,74.5 322.9,74.5 324.0,74.5 325.1,74.5 326.1,74.5 327.2,75.4 328.3,75.4 329.3,75.4 330.4,75.4 331.5,75.4 332.5,78.0 333.6,78.0 334.7,78.0 335.7,78.0 336.8,78.0 337.9,78.0 338.9,78.0 340.0,78.0 341.1,78.0 342.1,78.0 343.2,78.5 344.3,78.5 345.3,78.5 346.4,78.5 347.5,78.5 348.5,79.9 349.6,79.9 350.7,79.9 351.7,79.9 352.8,79.9 353.9,78.6 354.9,78.6 356.0,78.6 357.1,78.6 358.1,78.6 359.2,78.6 360.3,78.6 361.3,78.6 362.4,78.6 363.5,78.6 364.5,78.5 365.6,78.5 366.7,78.5 367.7,78.5 368.8,78.5 369.9,78.5 370.9,78.5 372.0,78.5 373.1,78.5 374.1,78.5 375.2,79.3 376.3,79.3 377.3,79.3 378.4,79.3 379.5,79.3 380.5,79.3 381.6,79.3 382.7,79.3 383.7,79.3 384.8,79.3 385.9,80.9 386.9,80.9 388.0,80.9 389.1,80.9 390.1,80.9 391.2,78.5 392.3,78.5 393.3,78.5 394.4,78.5 395.5,78.5 396.5,95.8 397.6,95.8 398.7,95.8 399.7,95.8 400.8,95.8 401.9,77.6 402.9,77.6 404.0,77.6 405.1,77.6 406.1,77.6 407.2,76.9 408.3,76.9 409.3,76.9 410.4,76.9 411.5,76.9 412.5,96.2 413.6,96.2 414.7,96.2 415.7,96.2 416.8,96.2 417.9,77.2 418.9,77.2 420.0,77.2 421.1,77.2 422.1,77.2 423.2,98.2 424.3,98.2 425.3,98.2 426.4,98.2 427.5,98.2 428.5,120.9 429.6,120.9 430.7,120.9 431.7,120.9 432.8,120.9 433.9,124.2 434.9,124.2 436.0,124.2 437.1,124.2 438.1,124.2 439.2,145.9 440.3,145.9 441.3,145.9 442.4,145.9 443.5,145.9 444.5,145.6 445.6,145.6 446.7,145.6 447.7,145.6 448.8,145.6 449.9,144.3 450.9,144.3 452.0,144.3 453.1,144.3 454.1,144.3 455.2,142.8 456.3,142.8 457.3,142.8 458.4,142.8 459.5,142.8 460.5,144.5 461.6,144.5 462.7,144.5 463.7,144.5 464.8,144.5 465.9,145.8 466.9,145.8 468.0,145.8 469.1,145.8 470.1,145.8 471.2,144.6 472.3,144.6 473.3,144.6 474.4,144.6 475.5,144.6 476.5,146.0 477.6,146.0 478.7,146.0 479.7,146.0 480.8,146.0 481.9,143.3 482.9,143.3 484.0,143.3 485.1,143.3 486.1,143.3 487.2,142.6 488.3,142.6 489.3,142.6 490.4,142.6 491.5,142.6 492.5,143.9 493.6,143.9 494.7,143.9 495.7,143.9 496.8,143.9 497.9,144.2 498.9,144.2 500.0,144.2 501.1,144.2 502.1,144.2 503.2,146.8 504.3,146.8 505.3,146.8 506.4,146.8 507.5,146.8 508.5,148.0 509.6,148.0 510.7,148.0 511.7,148.0 512.8,148.0 513.9,146.9 514.9,146.9 516.0,146.9 517.1,146.9 518.1,146.9 519.2,146.2 520.3,146.2 521.3,146.2 522.4,146.2 523.5,146.2 524.5,144.2 525.6,144.2 526.7,144.2 527.7,144.2 528.8,144.2 529.9,143.8 530.9,143.8 532.0,143.8 533.1,143.8 534.1,143.8 535.2,125.9 536.3,125.9 537.3,125.9 538.4,125.9 539.5,125.9 540.5,126.6 541.6,126.6 542.7,126.6 543.7,126.6 544.8,126.6 545.9,126.3 546.9,126.3 548.0,126.3 549.1,126.3 550.1,126.3 551.2,126.1 552.3,126.1 553.3,126.1 554.4,126.1 555.5,126.1 556.5,145.1 557.6,145.1 558.7,145.1 559.7,145.1 560.8,145.1 561.9,144.7 562.9,144.7 564.0,144.7 565.1,144.7 566.1,144.7 567.2,145.1 568.3,145.1 569.3,145.1 570.4,145.1 571.5,145.1 572.5,144.6 573.6,144.6 574.7,144.6 575.7,144.6 576.8,144.6 577.9,144.5 578.9,144.5 580.0,144.5 581.1,144.5 582.1,144.5 583.2,145.8 584.3,145.8 585.3,145.8 586.4,145.8 587.5,145.8 588.5,128.2 589.6,128.2 590.7,128.2 591.7,128.2 592.8,128.2 593.9,127.9 594.9,127.9 596.0,127.9 597.1,127.9 598.1,127.9 599.2,126.7 600.3,126.7 601.3,126.7 602.4,126.7 603.5,126.7 604.5,125.7 605.6,125.7 606.7,125.7 607.7,125.7 608.8,125.7 609.9,145.0 610.9,145.0 612.0,145.0 613.1,145.0 614.1,145.0 615.2,144.7 616.3,144.7 617.3,144.7 618.4,144.7 619.5,144.7 620.5,146.6 621.6,146.6 622.7,146.6 623.7,146.6 624.8,146.6 625.9,147.0 626.9,147.0 628.0,147.0 629.1,147.0 630.1,147.0 631.2,145.6 632.3,145.6 633.3,145.6 634.4,145.6 635.5,145.6 636.5,148.2 637.6,148.2 638.7,148.2 639.7,148.2 640.8,148.2 641.9,128.7 642.9,128.7 644.0,128.7 645.1,128.7 646.1,128.7 647.2,128.6 648.3,128.6 649.3,128.6 650.4,128.6 651.5,128.6 652.5,129.0 653.6,129.0 654.7,129.0 655.7,129.0 656.8,129.0 657.9,127.2 658.9,127.2 660.0,127.2 661.1,127.2 662.1,127.2 663.2,145.5 664.3,145.5 665.3,145.5 666.4,145.5 667.5,145.5 668.5,144.4 669.6,144.4 670.7,144.4 671.7,144.4 672.8,144.4 673.9,145.1 674.9,145.1 676.0,145.1 677.1,145.1 678.1,145.1 679.2,143.9 680.3,143.9 681.3,143.9 682.4,143.9 683.5,143.9 684.5,143.7 685.6,143.7 686.7,143.7 687.7,143.7 688.8,143.7 689.9,144.1 690.9,144.1 692.0,144.1 693.1,144.1 694.1,144.1 695.2,140.5 696.3,140.5 697.3,140.5 698.4,140.5 699.5,140.5" fill="none" stroke="var(--signal)" stroke-width="1.8"></polyline>
+<rect x="278.7" y="164" width="149.3" height="9" rx="2" fill="var(--ink)"></rect>
+          <text x="52.0" y="172" text-anchor="end" font-family="IBM Plex Mono, monospace"
+                font-size="10" fill="currentColor">events</text>
+
+          <text x="60.0" y="216" font-family="Archivo, sans-serif" font-size="14"
+                font-weight="600" fill="var(--ink)">B · the same values, moved in time</text>
+          <text x="60.0" y="234" font-family="IBM Plex Mono, monospace"
+                font-size="11.5" fill="var(--ink-2)">AUPRC 0.953 · 4 predicted events · false alarms 1 · event F1 0.67</text>
+          <rect x="273.3" y="248" width="160.0"
+                height="110.0" fill="var(--signal-dim)"></rect>
+          <line x1="60.0" y1="303.0" x2="700.0" y2="303.0" stroke="currentColor"
+                stroke-dasharray="4 3" opacity="0.6"></line>
+          <text x="52.0" y="307.0" text-anchor="end" font-family="IBM Plex Mono, monospace"
+                font-size="10" fill="currentColor">0.5</text>
+          <text x="52.0" y="252.0" text-anchor="end" font-family="IBM Plex Mono, monospace"
+                font-size="10" fill="currentColor">1</text>
+          <text x="52.0" y="362.0" text-anchor="end" font-family="IBM Plex Mono, monospace"
+                font-size="10" fill="currentColor">0</text>
+          <line x1="60.0" y1="358.0" x2="700.0" y2="358.0" stroke="currentColor" opacity="0.35"></line>
+          <text x="278.3" y="352.0" font-family="IBM Plex Mono, monospace"
+                font-size="10" fill="var(--signal)">annotated seizure</text>
+<circle cx="70.7" cy="348.8" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="76.0" cy="349.6" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="81.3" cy="347.1" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="86.7" cy="348.9" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="92.0" cy="351.0" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="97.3" cy="348.0" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="102.7" cy="350.6" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="108.0" cy="346.1" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="113.3" cy="351.5" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="118.7" cy="353.4" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="124.0" cy="351.3" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="129.3" cy="349.1" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="134.7" cy="356.9" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="140.0" cy="349.9" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="145.3" cy="353.3" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="150.7" cy="351.6" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="156.0" cy="351.6" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="161.3" cy="350.2" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="166.7" cy="347.8" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="172.0" cy="345.8" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="177.3" cy="349.6" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="182.7" cy="344.7" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="188.0" cy="351.4" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="193.3" cy="348.0" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="198.7" cy="346.2" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="204.0" cy="348.9" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="209.3" cy="348.4" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="214.7" cy="352.2" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="220.0" cy="350.7" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="225.3" cy="348.5" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="230.7" cy="352.5" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="236.0" cy="349.9" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="241.3" cy="349.7" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="246.7" cy="347.4" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="252.0" cy="348.5" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="257.3" cy="348.0" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="262.7" cy="351.4" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="268.0" cy="349.6" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="273.3" cy="346.6" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="278.7" cy="259.6" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="284.0" cy="259.7" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="289.3" cy="259.5" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="294.7" cy="260.1" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="300.0" cy="261.9" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="305.3" cy="258.0" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="310.7" cy="265.5" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="316.0" cy="336.0" r="2.6" fill="var(--ember)" opacity="1"></circle>
+<circle cx="321.3" cy="336.0" r="2.6" fill="var(--ember)" opacity="1"></circle>
+<circle cx="326.7" cy="336.0" r="2.6" fill="var(--ember)" opacity="1"></circle>
+<circle cx="332.0" cy="336.0" r="2.6" fill="var(--ember)" opacity="1"></circle>
+<circle cx="337.3" cy="263.3" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="342.7" cy="268.5" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="348.0" cy="260.2" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="353.3" cy="262.3" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="358.7" cy="268.8" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="364.0" cy="263.2" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="369.3" cy="262.2" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="374.7" cy="336.0" r="2.6" fill="var(--ember)" opacity="1"></circle>
+<circle cx="380.0" cy="336.0" r="2.6" fill="var(--ember)" opacity="1"></circle>
+<circle cx="385.3" cy="336.0" r="2.6" fill="var(--ember)" opacity="1"></circle>
+<circle cx="390.7" cy="336.0" r="2.6" fill="var(--ember)" opacity="1"></circle>
+<circle cx="396.0" cy="268.4" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="401.3" cy="258.8" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="406.7" cy="268.4" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="412.0" cy="263.4" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="417.3" cy="265.4" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="422.7" cy="266.7" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="428.0" cy="260.1" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="433.3" cy="347.1" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="438.7" cy="356.5" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="444.0" cy="349.0" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="449.3" cy="346.9" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="454.7" cy="345.9" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="460.0" cy="351.2" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="465.3" cy="343.2" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="470.7" cy="353.6" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="476.0" cy="351.4" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="481.3" cy="346.1" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="486.7" cy="349.0" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="492.0" cy="342.6" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="497.3" cy="348.6" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="502.7" cy="351.3" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="508.0" cy="350.4" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="513.3" cy="352.8" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="518.7" cy="353.4" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="524.0" cy="347.1" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="529.3" cy="347.3" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="534.7" cy="344.9" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="540.0" cy="351.7" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="545.3" cy="345.8" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="550.7" cy="350.1" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="556.0" cy="344.0" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="561.3" cy="275.5" r="2.6" fill="var(--ember)" opacity="1"></circle>
+<circle cx="566.7" cy="275.5" r="2.6" fill="var(--ember)" opacity="1"></circle>
+<circle cx="572.0" cy="275.5" r="2.6" fill="var(--ember)" opacity="1"></circle>
+<circle cx="577.3" cy="275.5" r="2.6" fill="var(--ember)" opacity="1"></circle>
+<circle cx="582.7" cy="275.5" r="2.6" fill="var(--ember)" opacity="1"></circle>
+<circle cx="588.0" cy="275.5" r="2.6" fill="var(--ember)" opacity="1"></circle>
+<circle cx="593.3" cy="353.6" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="598.7" cy="348.7" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="604.0" cy="347.5" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="609.3" cy="345.9" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="614.7" cy="349.7" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="620.0" cy="352.7" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="625.3" cy="346.3" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="630.7" cy="353.4" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="636.0" cy="351.6" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="641.3" cy="347.2" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="646.7" cy="356.6" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="652.0" cy="351.1" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="657.3" cy="351.1" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="662.7" cy="348.8" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="668.0" cy="349.4" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="673.3" cy="348.5" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="678.7" cy="346.9" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="684.0" cy="351.7" r="1.8" fill="currentColor" opacity="0.45"></circle>
+<circle cx="689.3" cy="344.5" r="1.8" fill="currentColor" opacity="0.45"></circle>
+          <polyline points="60.5,348.8 61.6,348.8 62.7,348.8 63.7,348.8 64.8,348.8 65.9,349.2 66.9,349.2 68.0,349.2 69.1,349.2 70.1,349.2 71.2,348.5 72.3,348.5 73.3,348.5 74.4,348.5 75.5,348.5 76.5,348.6 77.6,348.6 78.7,348.6 79.7,348.6 80.8,348.6 81.9,349.1 82.9,349.1 84.0,349.1 85.1,349.1 86.1,349.1 87.2,348.7 88.3,348.7 89.3,348.7 90.4,348.7 91.5,348.7 92.5,349.6 93.6,349.6 94.7,349.6 95.7,349.6 96.8,349.6 97.9,348.9 98.9,348.9 100.0,348.9 101.1,348.9 102.1,348.9 103.2,349.1 104.3,349.1 105.3,349.1 106.4,349.1 107.5,349.1 108.5,350.4 109.6,350.4 110.7,350.4 111.7,350.4 112.8,350.4 113.9,350.6 114.9,350.6 116.0,350.6 117.1,350.6 118.1,350.6 119.2,351.3 120.3,351.3 121.3,351.3 122.4,351.3 123.5,351.3 124.5,352.6 125.6,352.6 126.7,352.6 127.7,352.6 128.8,352.6 129.9,351.8 130.9,351.8 132.0,351.8 133.1,351.8 134.1,351.8 135.2,352.3 136.3,352.3 137.3,352.3 138.4,352.3 139.5,352.3 140.5,352.9 141.6,352.9 142.7,352.9 143.7,352.9 144.8,352.9 145.9,351.6 146.9,351.6 148.0,351.6 149.1,351.6 150.1,351.6 151.2,351.7 152.3,351.7 153.3,351.7 154.4,351.7 155.5,351.7 156.5,350.3 157.6,350.3 158.7,350.3 159.7,350.3 160.8,350.3 161.9,348.9 162.9,348.9 164.0,348.9 165.1,348.9 166.1,348.9 167.2,348.4 168.3,348.4 169.3,348.4 170.4,348.4 171.5,348.4 172.5,347.0 173.6,347.0 174.7,347.0 175.7,347.0 176.8,347.0 177.9,347.9 178.9,347.9 180.0,347.9 181.1,347.9 182.1,347.9 183.2,348.4 184.3,348.4 185.3,348.4 186.4,348.4 187.5,348.4 188.5,347.6 189.6,347.6 190.7,347.6 191.7,347.6 192.8,347.6 193.9,348.6 194.9,348.6 196.0,348.6 197.1,348.6 198.1,348.6 199.2,347.9 200.3,347.9 201.3,347.9 202.4,347.9 203.5,347.9 204.5,348.9 205.6,348.9 206.7,348.9 207.7,348.9 208.8,348.9 209.9,350.1 210.9,350.1 212.0,350.1 213.1,350.1 214.1,350.1 215.2,350.0 216.3,350.0 217.3,350.0 218.4,350.0 219.5,350.0 220.5,351.0 221.6,351.0 222.7,351.0 223.7,351.0 224.8,351.0 225.9,350.4 226.9,350.4 228.0,350.4 229.1,350.4 230.1,350.4 231.2,350.2 232.3,350.2 233.3,350.2 234.4,350.2 235.5,350.2 236.5,349.9 237.6,349.9 238.7,349.9 239.7,349.9 240.8,349.9 241.9,348.9 242.9,348.9 244.0,348.9 245.1,348.9 246.1,348.9 247.2,348.4 248.3,348.4 249.3,348.4 250.4,348.4 251.5,348.4 252.5,348.8 253.6,348.8 254.7,348.8 255.7,348.8 256.8,348.8 257.9,349.4 258.9,349.4 260.0,349.4 261.1,349.4 262.1,349.4 263.2,348.9 264.3,348.9 265.3,348.9 266.4,348.9 267.5,348.9 268.5,326.8 269.6,326.8 270.7,326.8 271.7,326.8 272.8,326.8 273.9,303.9 274.9,303.9 276.0,303.9 277.1,303.9 278.1,303.9 279.2,281.3 280.3,281.3 281.3,281.3 282.4,281.3 283.5,281.3 284.5,259.7 285.6,259.7 286.7,259.7 287.7,259.7 288.8,259.7 289.9,260.3 290.9,260.3 292.0,260.3 293.1,260.3 294.1,260.3 295.2,259.9 296.3,259.9 297.3,259.9 298.4,259.9 299.5,259.9 300.5,261.4 301.6,261.4 302.7,261.4 303.7,261.4 304.8,261.4 305.9,280.4 306.9,280.4 308.0,280.4 309.1,280.4 310.1,280.4 311.2,298.9 312.3,298.9 313.3,298.9 314.4,298.9 315.5,298.9 316.5,318.4 317.6,318.4 318.7,318.4 319.7,318.4 320.8,318.4 321.9,336.0 322.9,336.0 324.0,336.0 325.1,336.0 326.1,336.0 327.2,317.8 328.3,317.8 329.3,317.8 330.4,317.8 331.5,317.8 332.5,301.0 333.6,301.0 334.7,301.0 335.7,301.0 336.8,301.0 337.9,282.0 338.9,282.0 340.0,282.0 341.1,282.0 342.1,282.0 343.2,263.6 344.3,263.6 345.3,263.6 346.4,263.6 347.5,263.6 348.5,264.9 349.6,264.9 350.7,264.9 351.7,264.9 352.8,264.9 353.9,263.6 354.9,263.6 356.0,263.6 357.1,263.6 358.1,263.6 359.2,264.1 360.3,264.1 361.3,264.1 362.4,264.1 363.5,264.1 364.5,282.5 365.6,282.5 366.7,282.5 367.7,282.5 368.8,282.5 369.9,299.3 370.9,299.3 372.0,299.3 373.1,299.3 374.1,299.3 375.2,317.6 376.3,317.6 377.3,317.6 378.4,317.6 379.5,317.6 380.5,336.0 381.6,336.0 382.7,336.0 383.7,336.0 384.8,336.0 385.9,319.1 386.9,319.1 388.0,319.1 389.1,319.1 390.1,319.1 391.2,299.8 392.3,299.8 393.3,299.8 394.4,299.8 395.5,299.8 396.5,282.9 397.6,282.9 398.7,282.9 399.7,282.9 400.8,282.9 401.9,264.7 402.9,264.7 404.0,264.7 405.1,264.7 406.1,264.7 407.2,264.0 408.3,264.0 409.3,264.0 410.4,264.0 411.5,264.0 412.5,266.0 413.6,266.0 414.7,266.0 415.7,266.0 416.8,266.0 417.9,263.9 418.9,263.9 420.0,263.9 421.1,263.9 422.1,263.9 423.2,284.8 424.3,284.8 425.3,284.8 426.4,284.8 427.5,284.8 428.5,307.6 429.6,307.6 430.7,307.6 431.7,307.6 432.8,307.6 433.9,328.2 434.9,328.2 436.0,328.2 437.1,328.2 438.1,328.2 439.2,349.9 440.3,349.9 441.3,349.9 442.4,349.9 443.5,349.9 444.5,349.6 445.6,349.6 446.7,349.6 447.7,349.6 448.8,349.6 449.9,348.3 450.9,348.3 452.0,348.3 453.1,348.3 454.1,348.3 455.2,346.8 456.3,346.8 457.3,346.8 458.4,346.8 459.5,346.8 460.5,348.5 461.6,348.5 462.7,348.5 463.7,348.5 464.8,348.5 465.9,349.8 466.9,349.8 468.0,349.8 469.1,349.8 470.1,349.8 471.2,348.6 472.3,348.6 473.3,348.6 474.4,348.6 475.5,348.6 476.5,350.0 477.6,350.0 478.7,350.0 479.7,350.0 480.8,350.0 481.9,347.3 482.9,347.3 484.0,347.3 485.1,347.3 486.1,347.3 487.2,346.6 488.3,346.6 489.3,346.6 490.4,346.6 491.5,346.6 492.5,347.9 493.6,347.9 494.7,347.9 495.7,347.9 496.8,347.9 497.9,348.2 498.9,348.2 500.0,348.2 501.1,348.2 502.1,348.2 503.2,350.8 504.3,350.8 505.3,350.8 506.4,350.8 507.5,350.8 508.5,352.0 509.6,352.0 510.7,352.0 511.7,352.0 512.8,352.0 513.9,350.9 514.9,350.9 516.0,350.9 517.1,350.9 518.1,350.9 519.2,350.2 520.3,350.2 521.3,350.2 522.4,350.2 523.5,350.2 524.5,348.2 525.6,348.2 526.7,348.2 527.7,348.2 528.8,348.2 529.9,347.8 530.9,347.8 532.0,347.8 533.1,347.8 534.1,347.8 535.2,347.4 536.3,347.4 537.3,347.4 538.4,347.4 539.5,347.4 540.5,348.1 541.6,348.1 542.7,348.1 543.7,348.1 544.8,348.1 545.9,347.9 546.9,347.9 548.0,347.9 549.1,347.9 550.1,347.9 551.2,328.9 552.3,328.9 553.3,328.9 554.4,328.9 555.5,328.9 556.5,311.3 557.6,311.3 558.7,311.3 559.7,311.3 560.8,311.3 561.9,292.6 562.9,292.6 564.0,292.6 565.1,292.6 566.1,292.6 567.2,275.5 568.3,275.5 569.3,275.5 570.4,275.5 571.5,275.5 572.5,275.5 573.6,275.5 574.7,275.5 575.7,275.5 576.8,275.5 577.9,275.5 578.9,275.5 580.0,275.5 581.1,275.5 582.1,275.5 583.2,295.0 584.3,295.0 585.3,295.0 586.4,295.0 587.5,295.0 588.5,313.3 589.6,313.3 590.7,313.3 591.7,313.3 592.8,313.3 593.9,331.3 594.9,331.3 596.0,331.3 597.1,331.3 598.1,331.3 599.2,348.9 600.3,348.9 601.3,348.9 602.4,348.9 603.5,348.9 604.5,348.0 605.6,348.0 606.7,348.0 607.7,348.0 608.8,348.0 609.9,349.0 610.9,349.0 612.0,349.0 613.1,349.0 614.1,349.0 615.2,348.7 616.3,348.7 617.3,348.7 618.4,348.7 619.5,348.7 620.5,350.6 621.6,350.6 622.7,350.6 623.7,350.6 624.8,350.6 625.9,351.0 626.9,351.0 628.0,351.0 629.1,351.0 630.1,351.0 631.2,349.6 632.3,349.6 633.3,349.6 634.4,349.6 635.5,349.6 636.5,352.2 637.6,352.2 638.7,352.2 639.7,352.2 640.8,352.2 641.9,351.6 642.9,351.6 644.0,351.6 645.1,351.6 646.1,351.6 647.2,351.5 648.3,351.5 649.3,351.5 650.4,351.5 651.5,351.5 652.5,351.9 653.6,351.9 654.7,351.9 655.7,351.9 656.8,351.9 657.9,350.1 658.9,350.1 660.0,350.1 661.1,350.1 662.1,350.1 663.2,349.5 664.3,349.5 665.3,349.5 666.4,349.5 667.5,349.5 668.5,348.4 669.6,348.4 670.7,348.4 671.7,348.4 672.8,348.4 673.9,349.1 674.9,349.1 676.0,349.1 677.1,349.1 678.1,349.1 679.2,347.9 680.3,347.9 681.3,347.9 682.4,347.9 683.5,347.9 684.5,347.7 685.6,347.7 686.7,347.7 687.7,347.7 688.8,347.7 689.9,348.1 690.9,348.1 692.0,348.1 693.1,348.1 694.1,348.1 695.2,344.5 696.3,344.5 697.3,344.5 698.4,344.5 699.5,344.5" fill="none" stroke="var(--signal)" stroke-width="1.8"></polyline>
+<rect x="278.7" y="368" width="37.3" height="9" rx="2" fill="var(--ink)"></rect>
+<rect x="332.0" y="368" width="42.7" height="9" rx="2" fill="var(--ink)"></rect>
+<rect x="390.7" y="368" width="37.3" height="9" rx="2" fill="var(--ink)"></rect>
+<rect x="561.3" y="368" width="26.7" height="9" rx="2" fill="var(--ink)"></rect>
+          <text x="52.0" y="376" text-anchor="end" font-family="IBM Plex Mono, monospace"
+                font-size="10" fill="currentColor">events</text>
+<text x="60.0" y="410" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="10" fill="currentColor">0 s</text>
+<text x="166.7" y="410" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="10" fill="currentColor">10 s</text>
+<text x="273.3" y="410" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="10" fill="currentColor">20 s</text>
+<text x="380.0" y="410" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="10" fill="currentColor">30 s</text>
+<text x="486.7" y="410" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="10" fill="currentColor">40 s</text>
+<text x="593.3" y="410" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="10" fill="currentColor">50 s</text>
+<text x="700.0" y="410" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="10" fill="currentColor">60 s</text>
+        </svg>
+        <!-- /figure:auprc-time -->
+      </div>
+      <div class="legend">
+        <span style="--k: var(--signal-dim)">annotated seizure</span>
+        <span style="--k: var(--ember)">values moved between A and B</span>
+        <span style="--k: var(--signal)">trace after averaging overlapping windows</span>
+        <span style="--k: var(--ink)">predicted events</span>
+      </div>
+      <figcaption>
+        Schematic data, not a recording. Each dot is one window's probability, placed at the
+        window's centre. Trace B holds exactly the same values as trace A. Values were moved
+        only between windows with the same label, so the AUPRC of the two is identical by
+        construction. Both traces then went through the project's own event formation
+        (threshold 0.5, 0.5 s merge gap, 1 s minimum duration) and rodent-scale scoring. The
+        numbers above each panel are what the pipeline reports. Generated by
+        <code>experiments/make_search_schematic.py</code>.
+      </figcaption>
+    </figure>
+
+    <p>
+      Event formation first averages each moment over the four overlapping windows that
+      cover it (the blue line), then applies the threshold. That averaging absorbs
+      <b>isolated</b> mistakes: in A, a single low window inside the seizure, or a single
+      high one outside it, is outvoted by its three neighbours. The same mistakes
+      <b>in a run</b> are not outvoted. In B, two runs of low values drop the trace below
+      the threshold for longer than the merge gap, which splits the seizure into three
+      pieces. A run of high values outside the seizure lasts longer than the minimum
+      duration and becomes a false alarm.
+    </p>
+    <p>Three properties of a trace matter for events and are invisible to AUPRC:</p>
+    <ul>
+      <li><b>Dips inside a seizure.</b> They split one seizure into fragments. Under
+        rodent-scale scoring, any overlap counts as a detection, so fragments do not lower
+        event F1 here. They do inflate the number of predicted events, which corrupts
+        <em>burden</em> (seizures per hour), the number the lab actually wants: in B,
+        3 predicted events for 1 real seizure.</li>
+      <li><b>Runs of high values outside seizures.</b> They become false alarms. In B, one
+        false alarm drops event F1 from 1.00 to 0.67.</li>
+      <li><b>Soft edges.</b> A trace that rises and falls slowly moves predicted onsets and
+        offsets. Scoring allows only 0.5 s of tolerance, so soft edges can cost matches.</li>
+    </ul>
+    <p>
+      Whether a model's mistakes are scattered or clustered depends on the model. A model
+      that reacts to brief local features tends to scatter its mistakes. A model that
+      latches onto slower background state tends to cluster them. AUPRC rewards both
+      equally.
+    </p>
+  </section>
+
+  <section>
+    <h2>Where this can cost us</h2>
+    <p class="lede">
+      The worry is concrete: a model configuration could be discarded in stage 1 for a
+      slightly lower AUPRC when its trace has a better shape, so after post-processing it
+      would have found seizures more cleanly. This can happen in two places.
+    </p>
+
+    <div class="tablewrap">
+      <table class="plain">
+        <thead>
+          <tr><th>Where</th><th>What happens</th><th>How likely to matter</th><th>Covered by</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Pruning</td>
+            <td>After 2 of its 4 folds, a configuration whose running AUPRC is below the
+              median of earlier configurations is stopped. It never reaches stage 2.</td>
+            <td>Low. It would need a clearly worse ranking to still give better events, and
+              a worse ranking usually means worse events whatever the trace shape.</td>
+            <td>Accepted, not covered. Covering it would mean scoring every configuration on
+              events, which is the joint search below.</td>
+          </tr>
+          <tr>
+            <td>Choosing the winner</td>
+            <td>If only the top AUPRC configuration went to stage 2, the runners-up would
+              be dropped, however close they were.</td>
+            <td>Real. The best few configurations of a search are usually within about 0.01
+              AUPRC of each other. At that margin, trace shape can matter more than the
+              AUPRC gap.</td>
+            <td>The top-3 check: the best three configurations all go to stage 2.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section>
+    <h2>The check: carry three models into stage 2</h2>
+    <ol>
+      <li><b>Stage 1 ranks its configurations by AUPRC.</b> The search uses 4 folds of 2
+        animals to save compute (each model trains on 6 animals and is scored on the
+        other 2).</li>
+      <li><b>The top three get a full run.</b> Each is rerun under full 8-fold
+        leave-one-animal-out cross-validation: train on 7 animals, predict the 8th, eight
+        times. That saves an out-of-fold trace for every training recording, about
+        25 minutes per configuration.</li>
+      <li><b>Stage 2 tunes post-processing for each of the three separately</b>, on its
+        own traces, and reports each one's event F1 after tuning.</li>
+      <li><b>Compare the two orderings:</b> is the order by AUPRC the same as the order by
+        event F1 after post-processing?</li>
+    </ol>
+
+    <div class="outcomes">
+      <div class="outcome">
+        <span class="tag">Orders agree</span>
+        <p>The split is validated on this data. AUPRC picked the model that is also best
+          for events, and the stage-1 winner stands.</p>
+      </div>
+      <div class="outcome">
+        <span class="tag">Orders differ, within noise</span>
+        <p>The event-F1 differences are smaller than the fold-to-fold spread across the 8
+          animals. The three are effectively tied, and the stage-1 winner stands.</p>
+      </div>
+      <div class="outcome">
+        <span class="tag">Orders differ clearly</span>
+        <p>Trace shape matters more than the AUPRC gap. The final model is chosen by its
+          event F1 after post-processing, and the report says AUPRC alone would have
+          picked differently.</p>
+      </div>
+    </div>
+
+    <p>
+      The rule for telling "within noise" from "clearly" is written into stage 2's
+      specification <b>before</b> its results are seen, so the choice cannot be bent
+      to fit the outcome. Choosing among three on the same animals is itself a
+      selection, so the chosen model's cross-validation score is labelled a
+      <em>selected maximum</em>, like any tuned number. The honest estimate is the test
+      split, run once at the end.
+    </p>
+  </section>
+
+  <section>
+    <h2>Why not tune everything together?</h2>
+    <p>
+      Tuning the model and the post-processing in one search is a legitimate design. It
+      optimises what we actually care about, events, directly. It has three costs, and
+      the split avoids all three:
+    </p>
+    <ul>
+      <li><b>Compute.</b> In a single joint search, every candidate is a model setting
+        and a post-processing setting together, so every candidate needs a model fit. A
+        fit takes minutes and event formation takes milliseconds, so most of the compute
+        would go into refitting models only to test a different threshold. Running a
+        post-processing search for every model configuration instead avoids the refits,
+        but multiplies stage 2 by 40.</li>
+      <li><b>A noisier score.</b> Event F1 after a post-processing search is itself the
+        best of many settings. Ranking 40 models by a number that has already been
+        maximised is noisier than ranking them by AUPRC, which involves no choices.</li>
+      <li><b>No attribution.</b> If everything is tuned at once, a gain cannot be credited
+        to the model or to the post-processing. v1's central finding is exactly that kind
+        of credit, and v2 sets out to measure it.</li>
+    </ul>
+    <p>
+      The split is an approximation. AUPRC is a proxy for "good for events", and the
+      figure above shows the proxy can be fooled. The top-3 check exists to measure how
+      good the proxy is on this data, at the cost of two extra full runs.
+    </p>
+  </section>
+
+  <section>
+    <h2>And the threshold itself?</h2>
+    <p>
+      Until stage 2 runs, every event-level number in v2 uses a fixed threshold of 0.5,
+      and is labelled provisional. Stage 2 sets the threshold, together with the other
+      post-processing settings, using only the saved traces.
+    </p>
+    <ul>
+      <li><b>It can be fully nested.</b> Because stage 2 never refits a model, each
+        candidate costs seconds. Within each of the 8 folds, stage 2 can choose the
+        settings on the 7 training animals' traces and apply them to the held-out animal.
+        The event-level number that results was never tuned on the animal it scores.</li>
+      <li><b>No calibration step is needed.</b> The model's probabilities do not have to
+        mean "30% of windows given 0.3 are seizure". Stage 2 picks the threshold on
+        whatever scale the model produces.</li>
+      <li><b>One caveat.</b> If stage 1 picks a class-weighted model, its probabilities are
+        pushed upward, because weighting tells the model that seizures are more common
+        than they are. Stage 2's threshold range must reach high enough to cover that
+        scale.</li>
+    </ul>
+  </section>
+
+  <footer>
+    <span>Status: planned. Stage 1 is feature 003 and stage 2 is feature 004. Results are
+      added here when they run, with their MLflow run IDs.</span>
+    <span>Terms follow <a href="glossary.md">docs/glossary.md</a>. Project rules:
+      constitution Principles II, III and V.</span>
+  </footer>
+
+</div>
+</body>
+</html>
