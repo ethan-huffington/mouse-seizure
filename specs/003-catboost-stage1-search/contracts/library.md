@@ -68,11 +68,23 @@ The signatures here are indicative. The names and the role of each argument are 
 - `budget(study) -> Budget`: configurations used, hours used, interrupted count, and
   whether another configuration may start (cap, time cap). Pure, computed from the
   study.
+- `run_chunk(study, evaluate_fn, *, on_end: Callable[[FrozenTrial], None] | None = None,
+  clock=time.monotonic) -> ChunkResult`:
+  - The search loop. Before each configuration it checks `budget(study)` and the chunk
+    limit (`STAGE1.chunk_hours` since the call began, measured with `clock`).
+  - It runs one configuration through `study.optimize(..., n_trials=1)`, catching
+    `Exception` as a recorded failure (research R8). It calls `on_end` with each finished
+    configuration, which is the hook used for MLflow logging.
+  - It returns why it stopped: `cap`, `time_cap` or `chunk_limit`.
+  - `evaluate_fn(params, report)` is injected, so tests can drive the loop without
+    fitting models.
 - `configurations_table(study) -> pl.DataFrame`: data-model Configurations table.
 - `top(study, n: int) -> list[FrozenTrial]`: the best `n` complete configurations (ties to
   the lower number).
 - `params_of(trial) -> dict | None`: the CatBoost settings for a configuration, `None`
   for the defaults.
+- `finals_ready(study) -> tuple[bool, str]`: true only when no further configuration may
+  start and at least one completed. Otherwise false, with the reason (research R10).
 
 ## tracking (additions)
 
