@@ -157,7 +157,9 @@ configuration.
   rests on evidence.
 - **FR-006**: The search space MUST cover tree depth, learning rate, number of trees, L2
   regularisation, class weighting (none, balanced, square-root balanced), random
-  strength and minimum leaf size. Ranges MUST be recorded with the search.
+  strength and row subsampling (the fraction of windows each tree sees). Ranges MUST be
+  recorded with the search. (Amended at planning: minimum leaf size was replaced, because
+  CatBoost ignores it for its default symmetric trees; research R4.)
 - **FR-007**: The first configuration evaluated MUST be feature 002's default settings,
   so the search shows directly whether tuning beats the defaults.
 - **FR-008**: The search MUST stop at 40 configurations (completed, pruned and failed
