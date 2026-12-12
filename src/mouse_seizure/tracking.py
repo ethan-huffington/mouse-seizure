@@ -1,4 +1,4 @@
-"""MLflow run records (spec US3; research R2, R8; contracts/run-record.md).
+"""MLflow run records (001 research R2, R8; 002 research R8, R9; contracts/run-record.md).
 
 The store is a local SQLite file with the artifact root beside it, both resolved from the
 project root (constitution 1.0.1, Tracking). One cross-validation is one parent run with a
@@ -14,16 +14,14 @@ from pathlib import Path
 
 import mlflow
 import polars as pl
+from mlflow.tracking import MlflowClient
 
 from mouse_seizure import config
 from mouse_seizure.loao import CVResult
 from mouse_seizure.scoring import METRIC_JOBS
 
-EXPERIMENT = "e2e-skeleton"
-FEATURE = "001-e2e-skeleton"
 
-
-def open_experiment(name: str = EXPERIMENT) -> str:
+def open_experiment(name: str) -> str:
     """Point MLflow at the project store, creating store and experiment if missing."""
     config.MLFLOW_DIR.mkdir(parents=True, exist_ok=True)
     mlflow.set_tracking_uri(f"sqlite:///{config.MLFLOW_DIR / 'mlflow.db'}")
@@ -75,8 +73,27 @@ def _log_json(obj: object, name: str, tmp: Path) -> None:
     mlflow.log_artifact(str(path))
 
 
-def log_cv(result: CVResult, settings: dict) -> str:
-    """Write the parent run and one nested child per evaluation animal; return parent ID."""
+def _log_artifact(obj: pl.DataFrame | dict | list, name: str, tmp: Path) -> None:
+    """A table as ``<name>.parquet``; anything else as ``<name>.json``."""
+    if isinstance(obj, pl.DataFrame):
+        _log_table(obj, f"{name}.parquet", tmp)
+    else:
+        _log_json(obj, f"{name}.json", tmp)
+
+
+def log_cv(
+    result: CVResult,
+    settings: dict,
+    *,
+    feature: str,
+    extra_artifacts: dict[str, pl.DataFrame | dict | list] | None = None,
+    extra_metrics: dict[str, float] | None = None,
+) -> str:
+    """Write the parent run and one nested child per evaluation animal; return parent ID.
+
+    Call ``open_experiment`` first. ``extra_artifacts`` and ``extra_metrics`` go on the
+    parent; each fold's ``FoldFit`` artifacts, params and metrics go on its child.
+    """
     version = code_version()
     stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
     summary_metrics = {}
@@ -87,17 +104,20 @@ def log_cv(result: CVResult, settings: dict) -> str:
     summary_metrics["sc005_folds_beating_prevalence"] = int(
         result.per_animal["auprc_beats_prevalence"].sum()
     )
+    summary_metrics.update(extra_metrics or {})
 
     with tempfile.TemporaryDirectory() as tmpdir:
         tmp = Path(tmpdir)
         with mlflow.start_run(run_name=f"loao-{stamp}") as parent:
-            mlflow.set_tags({**version, "feature": FEATURE, "run_kind": "cv_parent"})
+            mlflow.set_tags({**version, "feature": feature, "run_kind": "cv_parent"})
             mlflow.log_params(settings)
             mlflow.log_metrics(_finite_metrics(summary_metrics))
             _log_table(result.per_animal, "per_animal_metrics.parquet", tmp)
             _log_table(result.summary, "summary.parquet", tmp)
             _log_json(METRIC_JOBS, "metric_jobs.json", tmp)
             _log_json(result.recordings_used, "recordings_used.json", tmp)
+            for name, obj in (extra_artifacts or {}).items():
+                _log_artifact(obj, name, tmp)
 
             rows = {
                 r["evaluation_animal"]: r
@@ -112,14 +132,47 @@ def log_cv(result: CVResult, settings: dict) -> str:
                         {**version, "run_kind": "cv_fold", "evaluation_animal": animal}
                     )
                     mlflow.log_params(
-                        {"training_animals": ",".join(fold.training_animals)}
+                        {
+                            "training_animals": ",".join(fold.training_animals),
+                            **result.fold_params.get(animal, {}),
+                        }
                     )
                     metrics = {
                         k: v
                         for k, v in rows[animal].items()
                         if k != "evaluation_animal"
                     }
+                    metrics.update(result.fold_metrics.get(animal, {}))
                     mlflow.log_metrics(_finite_metrics(metrics))
                     _log_table(result.traces[animal], "trace.parquet", child_dir)
                     _log_table(result.events[animal], "events.parquet", child_dir)
+                    for name, table in result.fold_artifacts.get(animal, {}).items():
+                        _log_table(table, f"{name}.parquet", child_dir)
         return parent.info.run_id
+
+
+def load_traces(parent_run_id: str) -> pl.DataFrame:
+    """Every child run's out-of-fold trace, concatenated (002 SC-006).
+
+    Needs only the parent run ID and the tracking URI set by ``open_experiment``.
+    """
+    client = MlflowClient()
+    parent = client.get_run(parent_run_id)
+    children = client.search_runs(
+        [parent.info.experiment_id],
+        filter_string=f"tags.mlflow.parentRunId = '{parent_run_id}'",
+    )
+    if not children:
+        raise ValueError(f"run {parent_run_id} has no child runs")
+    with tempfile.TemporaryDirectory() as tmpdir:
+        parts = []
+        for child in sorted(children, key=lambda r: r.data.tags["evaluation_animal"]):
+            dst = Path(tmpdir) / child.info.run_id
+            dst.mkdir()
+            path = mlflow.artifacts.download_artifacts(
+                run_id=child.info.run_id,
+                artifact_path="trace.parquet",
+                dst_path=str(dst),
+            )
+            parts.append(pl.read_parquet(path))
+    return pl.concat(parts).sort("recording_id", "start_s")

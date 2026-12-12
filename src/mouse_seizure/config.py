@@ -117,3 +117,42 @@ def window_settings() -> dict:
         "rel_power_band": list(REL_POWER_BAND),
         "rel_power_total": list(REL_POWER_TOTAL),
     }
+
+
+# --- Feature model (feature 002) ---------------------------------------------
+
+FEATURE_TABLES_DIR = ROOT / "data" / "interim" / "feature_tables"
+"""Feature-table cache, one Parquet per training recording. Not ``features/``: v1's cache."""
+FEATURES_VERSION = 1
+"""Bump whenever any feature definition in ``features.py`` changes."""
+
+CATBOOST = {
+    "random_seed": 0,
+    "thread_count": -1,
+    "verbose": 0,
+    "allow_writing_files": False,
+}
+"""Library defaults, unweighted (owner's decision, 002 FR-010), with a fixed seed."""
+
+
+@dataclass(frozen=True)
+class ScreeningParams:
+    """Per-animal tsfresh screening with a vote (002 research R3)."""
+
+    fdr_level: float = 0.05
+    min_votes: int = 4
+    match_window_s: tuple[float, float] = (10.0, 60.0)
+    n_probes: int = 3
+    seed: int = 0
+
+    def as_dict(self) -> dict:
+        return asdict(self)
+
+
+SCREENING = ScreeningParams()
+"""Locally matched samples, at least 4 of 7 training animals, 3 drift-probe controls."""
+
+
+def features_settings() -> dict:
+    """Settings that determine the feature-table cache."""
+    return {"features_version": FEATURES_VERSION, **window_settings()}

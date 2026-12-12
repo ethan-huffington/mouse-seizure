@@ -33,6 +33,22 @@ for data segments.
   timescoring's internal event resolution.
 - **Event formation**: the fixed rules that turn a trace into predicted events: threshold,
   merge gap and minimum duration.
+- **Candidate feature**: one of the 29 per-window numbers the feature model may use, listed
+  in `features.REGISTRY`. Each has a *family*: morphology, rhythmicity, spectral, wavelet
+  or complexity.
+- **Screening**: per-fold feature selection. In each training animal, a candidate is tested
+  for a seizure versus non-seizure difference. It is selected if it passes in at least 4 of
+  the 7 training animals. Screening is feature selection. It is not artifact handling.
+- **Matched sample**: what screening tests in one recording. Each annotated event's middle
+  window is paired with one non-seizure window 10–60 s from that event, so slow drifts in
+  state cancel out.
+- **Drift probe**: a synthetic random-walk column screened alongside the candidates as a
+  control. A probe that reaches the vote threshold is a finding.
+- **Feature importance**: CatBoost's PredictionValuesChange for one fold's model. It sums
+  to 100 within a fold.
+- **Selection stability**: the number of folds (0–8) in which each candidate was selected.
+- **Out-of-fold trace set**: every training recording's trace, each from the fold that held
+  out its animal. Reloaded from MLflow with `tracking.load_traces(parent_run_id)`.
 - **Baseline**: the untuned logistic regression in feature 001. It is scaffolding that
   proves the pipeline connects. It is not one of the compared models (CatBoost and U-Net).
 

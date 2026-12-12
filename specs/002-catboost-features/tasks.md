@@ -27,8 +27,8 @@ cited as `data-model.md` `Entity.field`.
 
 ## Phase 1: Setup
 
-- [ ] T001 Add tsfresh with `uv add tsfresh` (this updates `pyproject.toml` and `uv.lock`; never hand-edit them). Confirm that `uv run python -c "from tsfresh.feature_selection.relevance import calculate_relevance_table"` works.
-- [ ] T002 [P] Add `data/interim/feature_tables/` as the cache location. No `.gitignore` change is needed, because `data/**` is already ignored. Confirm this with `git check-ignore -v data/interim/feature_tables/x.parquet`.
+- [X] T001 Add tsfresh with `uv add tsfresh` (this updates `pyproject.toml` and `uv.lock`; never hand-edit them). Confirm that `uv run python -c "from tsfresh.feature_selection.relevance import calculate_relevance_table"` works.
+- [X] T002 [P] Add `data/interim/feature_tables/` as the cache location. No `.gitignore` change is needed, because `data/**` is already ignored. Confirm this with `git check-ignore -v data/interim/feature_tables/x.parquet`.
 
 ---
 
@@ -37,24 +37,24 @@ cited as `data-model.md` `Entity.field`.
 **Purpose**: the settings and the model-agnostic LOAO loop that US2–US4 build on. Feature
 001's behaviour must not change.
 
-- [ ] T003 Extend `src/mouse_seizure/config.py` per [contracts/library.md](contracts/library.md) `config`. Each constant gets a provenance docstring.
+- [X] T003 Extend `src/mouse_seizure/config.py` per [contracts/library.md](contracts/library.md) `config`. Each constant gets a provenance docstring.
   - `FEATURE_TABLES_DIR`
   - `FEATURES_VERSION = 1`
   - `CATBOOST` (research R5)
   - a frozen `ScreeningParams` dataclass with instance `SCREENING`, holding `fdr_level=0.05`, `min_votes=4`, `match_window_s=(10.0, 60.0)`, `n_probes=3` and `seed=0` (research R3)
   - `features_settings()` and `screening_settings()` helpers, for cache keys and logging
-- [ ] T004 Refactor `src/mouse_seizure/loao.py` to the model-agnostic loop per research R6 and [contracts/library.md](contracts/library.md) `loao`.
+- [X] T004 Refactor `src/mouse_seizure/loao.py` to the model-agnostic loop per research R6 and [contracts/library.md](contracts/library.md) `loao`.
   - Add a `FoldFit` dataclass with `predict`, `artifacts` and `params` (`data-model.md` `Fold fit.predict`, `Fold fit.artifacts`, `Fold fit.params`).
   - The new signature is `run(recordings, tables, fit_fold)`. The training-split check stays first, before any work.
   - Each fold passes `fit_fold` a dict mapping each training animal to its list of tables. The evaluation animal's tables are never passed.
   - Add `fold_artifacts` and `fold_params` to `CVResult`.
   - Add an `animal_id` column to trace tables (`data-model.md` `Out-of-fold trace set.animal_id`).
-- [ ] T005 Add `fit_fold(fold, training_tables) -> FoldFit` to `src/mouse_seizure/baseline.py`. It wraps the existing `fit` and `predict_proba` on `config.DESCRIPTORS` and has no artifacts. Then update `experiments/skeleton_loao.py` to build window tables and call `loao.run(recordings, tables, baseline.fit_fold)`. Its printed output and logged settings must not change.
-- [ ] T006 Update `tests/test_loao.py` for the new signature.
+- [X] T005 Add `fit_fold(fold, training_tables) -> FoldFit` to `src/mouse_seizure/baseline.py`. It wraps the existing `fit` and `predict_proba` on `config.DESCRIPTORS` and has no artifacts. Then update `experiments/skeleton_loao.py` to build window tables and call `loao.run(recordings, tables, baseline.fit_fold)`. Its printed output and logged settings must not change.
+- [X] T006 Update `tests/test_loao.py` for the new signature.
   - Keep every existing assertion: 8 folds, test-split rejection before work, end-to-end on synthetic animals, reproducibility.
   - Add a test that `fit_fold` never receives the evaluation animal's tables. Use a recording stub that asserts this.
   - Add a test that trace tables carry `animal_id`.
-- [ ] T007 Regression check. Run `uv run pytest`, then `uv run python experiments/skeleton_loao.py`. Confirm event sensitivity mean 0.9751 and false alarms per hour 135.88, identical to run `12fedec2`. Stop and investigate if any metric moves.
+- [X] T007 Regression check. Run `uv run pytest`, then `uv run python experiments/skeleton_loao.py`. Confirm event sensitivity mean 0.9751 and false alarms per hour 135.88, identical to run `12fedec2`. Stop and investigate if any metric moves.
 
 **Checkpoint**: feature 001 is unchanged in behaviour, and the loop accepts any model.
 
@@ -69,7 +69,7 @@ every recording `cached`.
 
 ### Tests for User Story 1 (write first; they must fail)
 
-- [ ] T008 [P] [US1] Write `tests/test_features.py`. Registry checks:
+- [X] T008 [P] [US1] Write `tests/test_features.py`. Registry checks:
   - 29 unique names (`data-model.md` `Candidate feature.name`).
   - Every family is one of the five allowed, and none is `artifact` (`data-model.md` `Candidate feature.family`).
   - Every entry has a non-empty one-line definition (`data-model.md` `Candidate feature.definition`).
@@ -83,26 +83,26 @@ every recording `cached`.
 
   Table checks:
   - `build_feature_table` copies `recording_id`, `animal_id`, `start_s` and `label` exactly from the window table (`data-model.md` Feature table).
-- [ ] T009 [P] [US1] Write `tests/test_feature_tables.py`. It reads the real `data/interim/feature_tables/` and skips if the directory is empty. It asserts:
+- [X] T009 [P] [US1] Write `tests/test_feature_tables.py`. It reads the real `data/interim/feature_tables/` and skips if the directory is empty. It asserts:
   - Exactly 40 training tables and none for the test split (`data-model.md` Feature table, validation).
   - Each table's row count, `start_s` and `label` equal its window table (SC-001).
   - There are no NaN or infinite values.
 
 ### Implementation for User Story 1
 
-- [ ] T010 [US1] Implement `src/mouse_seizure/features.py` per research R1 and [contracts/library.md](contracts/library.md) `features`.
+- [X] T010 [US1] Implement `src/mouse_seizure/features.py` per research R1 and [contracts/library.md](contracts/library.md) `features`.
   - `REGISTRY` holds the 29 entries with name, family and definition (`data-model.md` Candidate feature).
   - `compute(signal)` uses `sliding_window_view` in chunks of about 20,000 windows, as `windows.py` does. It uses one rfft of the Hann-tapered window for spectral features, FFT autocorrelation for rhythmicity (v1's method, 3–12 Hz lags), and `pywt.wavedec(..., "db4", level=5, axis=1)` for wavelet features.
   - Permutation entropy uses order 3 and delay 2, computed from ordinal patterns vectorised with argsort.
   - Every fallback in research R1 applies, so outputs are finite.
   - `build_feature_table(window_table, signal)` produces the table (`data-model.md` Feature table).
   - `feature_table(rec)` caches to `config.FEATURE_TABLES_DIR` with a key file (research R7). The key covers `CACHE_FORMAT_VERSION`, the recording key, the window settings and `features_settings()`.
-- [ ] T011 [US1] Implement `experiments/compute_features.py` per [contracts/cli.md](contracts/cli.md).
+- [X] T011 [US1] Implement `experiments/compute_features.py` per [contracts/cli.md](contracts/cli.md).
   - Prepare the cache if it is missing.
   - For each training recording, get its window table and feature table.
   - Print a `built` or `cached` line per recording, then the totals and the wall time.
   - Verify alignment and finiteness, and exit 1 naming the recording and feature on a failure.
-- [ ] T012 [US1] Run `caffeinate -i uv run python experiments/compute_features.py`, then run it again.
+- [X] T012 [US1] Run `caffeinate -i uv run python experiments/compute_features.py`, then run it again.
   - Confirm exit 0, 40 recordings, about 6.9 M windows, 29 features and a wall time under 2 h (SC-002). The second run should report all `cached`.
   - Run `uv run pytest tests/test_feature_tables.py`, which should now pass rather than skip.
   - Note the wall time and the cache size.
@@ -122,7 +122,7 @@ animals only.
 
 ### Tests for User Story 2 (write first; they must fail)
 
-- [ ] T013 [P] [US2] Write `tests/test_screening.py` on synthetic feature tables. Sampling checks:
+- [X] T013 [P] [US2] Write `tests/test_screening.py` on synthetic feature tables. Sampling checks:
   - `matched_sample` returns equal numbers of positives and negatives. Each positive is the middle window of a positive run (`data-model.md` `Matched screening sample.label`).
   - Each negative has label 0 and starts 10–60 s before or after its run.
   - A run with no eligible negative contributes no pair.
@@ -141,7 +141,7 @@ animals only.
 
 ### Implementation for User Story 2
 
-- [ ] T014 [US2] Implement `src/mouse_seizure/screening.py` per research R3 and R4 and [contracts/library.md](contracts/library.md) `screening`.
+- [X] T014 [US2] Implement `src/mouse_seizure/screening.py` per research R3 and R4 and [contracts/library.md](contracts/library.md) `screening`.
   - `matched_sample(table, seed)`:
     - Positive runs come from the `label` column.
     - The middle window of each run is the positive. One negative comes from the 10–60 s band on either side.
@@ -155,7 +155,7 @@ animals only.
     - Count votes, select candidates with at least `min_votes`, and count `probe_failures`.
     - Raise if the selection is empty.
     - Return a `Screening` dataclass.
-- [ ] T015 [US2] Run `screen_fold` on all 8 folds of the real feature tables in an interactive check: `uv run python -c` with a short script, or a pytest marked to skip when the cache is absent, added to `tests/test_feature_tables.py`. Confirm every fold selects at least one feature with 0 probe failures. Note the per-fold selection counts.
+- [X] T015 [US2] Run `screen_fold` on all 8 folds of the real feature tables in an interactive check: `uv run python -c` with a short script, or a pytest marked to skip when the cache is absent, added to `tests/test_feature_tables.py`. Confirm every fold selects at least one feature with 0 probe failures. Note the per-fold selection counts.
 
 **Checkpoint**: US2 is complete, and screening works on the real data.
 
@@ -171,13 +171,13 @@ n = 8 in under 2 h.
 
 ### Tests for User Story 3 (write first; they must fail)
 
-- [ ] T016 [P] [US3] Write `tests/test_catboost_model.py`.
+- [X] T016 [P] [US3] Write `tests/test_catboost_model.py`.
   - `fit` with `config.CATBOOST` produces no `catboost_info/` directory in the working directory.
   - Two fits give bit-identical `predict_proba` output (SC-004).
   - Probabilities lie in [0, 1].
   - `importances` returns one row per feature, summing to 100 (`data-model.md` `Feature importances.importance`).
   - `fit_fold` on synthetic tables returns a `FoldFit` whose `predict` uses only the selected columns, whose artifacts contain `screening` and `importances`, and whose params contain `n_selected` and `selected_features`.
-- [ ] T017 [P] [US3] Extend `tests/test_loao.py` with an end-to-end CatBoost run on the synthetic 8-animal fixture, building feature tables through `features.feature_table`.
+- [X] T017 [P] [US3] Extend `tests/test_loao.py` with an end-to-end CatBoost run on the synthetic 8-animal fixture, building feature tables through `features.feature_table`.
   - 8 folds.
   - Every recording has exactly one out-of-fold trace, from the fold holding out its animal (spec US3 scenario 2).
   - Event sensitivity is at least 0.8 on the loud synthetic bursts.
@@ -185,17 +185,17 @@ n = 8 in under 2 h.
 
 ### Implementation for User Story 3
 
-- [ ] T018 [US3] Implement `src/mouse_seizure/catboost_model.py` per research R5 and [contracts/library.md](contracts/library.md) `catboost_model`.
+- [X] T018 [US3] Implement `src/mouse_seizure/catboost_model.py` per research R5 and [contracts/library.md](contracts/library.md) `catboost_model`.
   - `fit(X, y)` uses `CatBoostClassifier(**config.CATBOOST)`.
   - `predict_proba` returns the positive-class probability.
   - `importances(model, names)` returns a table (`data-model.md` Feature importances).
   - `fit_fold(fold, training_tables)` calls `screening.screen_fold`, then fits on the selected columns of the concatenated training tables. It returns a `FoldFit` with `artifacts={"screening": ..., "importances": ...}` and params `n_selected` and `selected_features`.
-- [ ] T019 [US3] Implement `experiments/catboost_loao.py` per [contracts/cli.md](contracts/cli.md).
+- [X] T019 [US3] Implement `experiments/catboost_loao.py` per [contracts/cli.md](contracts/cli.md).
   - Prepare the cache and the feature tables if they are missing.
   - Load the training recordings and their feature tables, then call `loao.run(recordings, tables, catboost_model.fit_fold)`.
   - Print one line per fold: evaluation animal, `n_selected`, probe failures, event sensitivity, false alarms per hour, and AUPRC against prevalence. Flag SC-005 misses and probe failures as findings.
   - Print the selection-stability table built from `fold_artifacts["screening"]` (`data-model.md` `Selection stability.folds_selected`), then the summary and the wall time.
-- [ ] T020 [US3] Run `caffeinate -i uv run python experiments/catboost_loao.py`. Confirm:
+- [X] T020 [US3] Run `caffeinate -i uv run python experiments/catboost_loao.py`. Confirm:
   - 8 folds.
   - Wall time under 2 h (SC-002).
   - 0 probe failures.
@@ -218,7 +218,7 @@ animals. The parent has 8 children with the artifacts in
 
 ### Tests for User Story 4 (write first; they must fail)
 
-- [ ] T021 [P] [US4] Extend `tests/test_tracking.py`.
+- [X] T021 [P] [US4] Extend `tests/test_tracking.py`.
   - `log_cv(..., feature="002-catboost-features", extra_artifacts=..., extra_metrics=...)` logs each fold's artifacts as `<name>.parquet` and each fold's params on the child run.
   - It logs `extra_artifacts` on the parent (tables as Parquet, others as JSON) and `extra_metrics` as parent metrics.
   - `load_traces(parent_id)` returns every child's trace with `animal_id`, one row set per recording (`data-model.md` Out-of-fold trace set).
@@ -226,17 +226,17 @@ animals. The parent has 8 children with the artifacts in
 
 ### Implementation for User Story 4
 
-- [ ] T022 [US4] Update `src/mouse_seizure/tracking.py` per research R8 and R9 and [contracts/library.md](contracts/library.md) `tracking`.
+- [X] T022 [US4] Update `src/mouse_seizure/tracking.py` per research R8 and R9 and [contracts/library.md](contracts/library.md) `tracking`.
   - `open_experiment(name)` takes the experiment name.
   - `log_cv(result, settings, *, feature, extra_artifacts=None, extra_metrics=None)` writes the per-fold artifacts and params on child runs.
   - Add `load_traces(parent_run_id)`, which concatenates child `trace.parquet` files through MLflow.
   - Update `experiments/skeleton_loao.py` to pass `feature="001-e2e-skeleton"` and the experiment `e2e-skeleton`.
-- [ ] T023 [US4] Extend `experiments/catboost_loao.py` (depends on T019 and T022). Log to the `catboost-features` experiment with:
+- [X] T023 [US4] Extend `experiments/catboost_loao.py` (depends on T019 and T022). Log to the `catboost-features` experiment with:
   - All params in [contracts/run-record.md](contracts/run-record.md): signal, window, event, scoring, catboost (with the resolved thread count and fitted iterations), features and screening.
   - `extra_artifacts`: `candidate_features.json` from `features.REGISTRY`, and `selection_stability.parquet`.
   - `extra_metrics`: `n_selected_mean`, `n_selected_min`, `n_selected_max` and `probe_failures_total`.
   - Print the parent run ID at the end.
-- [ ] T024 [US4] Run the LOAO command and validate it with quickstart steps 5–6.
+- [X] T024 [US4] Run the LOAO command and validate it with quickstart steps 5–6.
   - The parent and child layout and artifacts are correct (SC-007).
   - `load_traces(parent_id)` gives 40 recordings and 8 animals (SC-006).
   - A second run with no code change gives identical selections, probabilities and metrics (SC-004).
@@ -248,11 +248,11 @@ animals. The parent has 8 children with the artifacts in
 
 ## Phase 7: Polish and cross-cutting
 
-- [ ] T025 [P] Add the new terms to `docs/glossary.md`: candidate feature, family, screening, matched sample, drift probe, out-of-fold trace set, feature importance and selection stability. State that screening is feature selection, not artifact handling (Principle IX).
-- [ ] T026 [P] Update `README.md`. Add `compute_features.py` and `catboost_loao.py` to "Running", and add a short "Feature model" section covering the 29 features in 5 families, the screening rule, and the caveat that LOAO numbers are mildly optimistic because the candidate set was informed by v1 on the same animals (plan, Constitution Check VIII).
-- [ ] T027 [P] Record the measured outcomes in `specs/002-catboost-features/research.md`: feature computation time, LOAO wall time, per-fold selection counts, probe failures and selection stability. Do this under a new heading, "R10. Outcomes", that cites the parent run ID.
-- [ ] T028 Run `ruff check --fix && ruff format` and `uv run pytest` from the repository root. Every check must be clean, with data-dependent tests skipping only when their caches are absent.
-- [ ] T029 Run [quickstart.md](quickstart.md) top to bottom. Report SC-001 to SC-007 as pass or fail with the parent run ID, then give the owner the git commands to commit (the owner commits).
+- [X] T025 [P] Add the new terms to `docs/glossary.md`: candidate feature, family, screening, matched sample, drift probe, out-of-fold trace set, feature importance and selection stability. State that screening is feature selection, not artifact handling (Principle IX).
+- [X] T026 [P] Update `README.md`. Add `compute_features.py` and `catboost_loao.py` to "Running", and add a short "Feature model" section covering the 29 features in 5 families, the screening rule, and the caveat that LOAO numbers are mildly optimistic because the candidate set was informed by v1 on the same animals (plan, Constitution Check VIII).
+- [X] T027 [P] Record the measured outcomes in `specs/002-catboost-features/research.md`: feature computation time, LOAO wall time, per-fold selection counts, probe failures and selection stability. Do this under a new heading, "R10. Outcomes", that cites the parent run ID.
+- [X] T028 Run `ruff check --fix && ruff format` and `uv run pytest` from the repository root. Every check must be clean, with data-dependent tests skipping only when their caches are absent.
+- [X] T029 Run [quickstart.md](quickstart.md) top to bottom. Report SC-001 to SC-007 as pass or fail with the parent run ID, then give the owner the git commands to commit (the owner commits).
 
 ---
 

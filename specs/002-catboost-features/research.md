@@ -191,9 +191,58 @@ with 40 recordings, using MLflow alone. Stage 2 calls only this function.
 ## R9. Experiment naming
 
 **Decision.**
-- `log_cv` takes `experiment` and `feature` arguments.
+- `open_experiment(name)` takes the experiment name, and `log_cv` takes a `feature` tag.
 - The feature 001 skeleton keeps `e2e-skeleton`. This feature logs to `catboost-features`.
 - The feature tag is `002-catboost-features`.
 - Parent artifacts gain `candidate_features.json` (the registry) and
   `selection_stability.parquet`.
 - Child artifacts gain `screening.parquet` and `importances.parquet`.
+
+## R10. Outcomes
+
+Measured on 2026-12-11 on a 10-core machine. Parent run
+`b2ed33ac18634e498775ec43d2f7f880` (experiment `catboost-features`, commit `bb70c69` plus
+uncommitted 002 changes).
+
+**Feature computation.** 40 recordings, 6,927,376 windows × 29 features, built in 256 s.
+A cached rerun takes 4 s. Every value is finite and every table aligns with its window
+table (SC-001, SC-002).
+
+**LOAO wall time.** 1,443 s (24 min) for 8 folds, including screening (about 1 s per
+fold) and 1,000-tree CatBoost fits (SC-002).
+
+**Screening.**
+- All 29 candidates are selected in every fold (`n_selected` 29/29/29), so selection
+  stability is 8/8 for every candidate.
+- Drift probes: 0 votes in every fold and every animal. `probe_failures_total = 0`.
+- Matched pairs per training animal: 1,088–4,568.
+- At these sample sizes, the Mann–Whitney test detects even small differences. On a
+  candidate list already curated from v1, screening therefore removes nothing. It still
+  guards against drift artefacts, as the probes show. Pruning would need an effect-size
+  floor, which is a design change for a later feature.
+
+**Results** (mean ± SD over 8 animals, fixed threshold 0.5, provisional):
+
+| metric | CatBoost (this run) | LR scaffolding (`12fedec2`) |
+|---|---|---|
+| event sensitivity | 0.927 ± 0.058 | 0.975 ± 0.049 |
+| false alarms per hour | 5.52 ± 4.39 | 135.88 ± 50.80 |
+| event F1 | 0.842 ± 0.080 | 0.269 ± 0.125 |
+| Cohen's κ | 0.709 ± 0.094 | — |
+| AUPRC | 0.747 ± 0.129 | 0.36 |
+
+- AUPRC beats prevalence in 8/8 folds (SC-005).
+- Lowest per-animal sensitivity: `train_M4` (0.840). Highest false-alarm rate: `train_M3`
+  (12.41 per hour).
+- The highest importances in the `train_M1` fold were `log_max_slope`,
+  `permutation_entropy`, `log_line_length` and `hjorth_mobility`.
+
+**Traceability.** `load_traces(parent)` returns 40 recordings and 8 animals (SC-006).
+Every child holds `trace`, `events`, `screening` and `importances` (SC-007).
+
+**Regression.** Skeleton run `8afb5311` matches `12fedec2` on all 55 metrics and every
+param.
+
+**Reproducibility.** Rerun `0cf753f8e8a74ea6becdff15a0a6b947` (1,456 s) is identical to the
+parent run in every parent metric and param, all 6.9 M trace probabilities, and every
+child's params, metrics, screening table, importances and events (SC-004).

@@ -6,7 +6,8 @@ import polars as pl
 import pytest
 from conftest import synthetic_recording
 
-from mouse_seizure import loao, prepare
+from mouse_seizure import baseline, catboost_model, config, features, loao, prepare
+from mouse_seizure.windows import window_table
 
 TRAIN_IDS = [f"train_M{i}" for i in (1, 2, 3, 4, 5, 6, 8, 9)]
 
@@ -38,8 +39,16 @@ def test_run_rejects_test_split_before_any_work() -> None:
             recording_id="20240209_M3_MAT", split="test", animal_id="test_M3"
         )
     )
+
+    def must_not_fit(*_):
+        raise AssertionError("fit_fold called before the split check")
+
     with pytest.raises(ValueError, match="20240209_M3_MAT"):
-        loao.run(recs)
+        loao.run(recs, {}, must_not_fit)
+
+
+def _window_tables(recordings) -> dict:
+    return {r.recording_id: window_table(r)[0] for r in recordings}
 
 
 @pytest.fixture
@@ -50,7 +59,8 @@ def synthetic_cv(tmp_dirs, write_mat):
         x, m = synthetic_recording(240, 1000, events, seed=k)
         write_mat(tmp_dirs["RAW_DIR"] / f"Day1_M{i}.mat", x, m, 1000.0)
     prepare.prepare_all()
-    return loao.run(prepare.load_recordings("train"))
+    recs = prepare.load_recordings("train")
+    return loao.run(recs, _window_tables(recs), baseline.fit_fold)
 
 
 def test_run_end_to_end_on_synthetic_animals(synthetic_cv) -> None:
@@ -71,9 +81,83 @@ def test_run_end_to_end_on_synthetic_animals(synthetic_cv) -> None:
 
 
 def test_run_is_reproducible(synthetic_cv) -> None:
-    again = loao.run(prepare.load_recordings("train"))
+    recs = prepare.load_recordings("train")
+    again = loao.run(recs, _window_tables(recs), baseline.fit_fold)
     assert again.per_animal.equals(synthetic_cv.per_animal, null_equal=True)
     np.testing.assert_array_equal(
         again.traces["train_M2"]["probability"].to_numpy(),
         synthetic_cv.traces["train_M2"]["probability"].to_numpy(),
     )
+
+
+def test_traces_carry_animal_id(synthetic_cv) -> None:
+    trace = synthetic_cv.traces["train_M3"]
+    assert trace.columns == [
+        "recording_id",
+        "animal_id",
+        "start_s",
+        "probability",
+        "label",
+    ]
+    assert trace["animal_id"].unique().to_list() == ["train_M3"]
+
+
+def test_fit_fold_never_sees_evaluation_animal(tmp_dirs, write_mat) -> None:
+    for k, i in enumerate((1, 2, 3, 4, 5, 6, 8, 9)):
+        x, m = synthetic_recording(60, 1000, [(20.0, 26.0)], seed=k)
+        write_mat(tmp_dirs["RAW_DIR"] / f"Day1_M{i}.mat", x, m, 1000.0)
+    prepare.prepare_all()
+    recs = prepare.load_recordings("train")
+    seen = []
+
+    def spy(fold, training_tables):
+        assert fold.evaluation_animal not in training_tables
+        assert set(training_tables) == set(fold.training_animals)
+        for tables in training_tables.values():
+            for t in tables:
+                assert fold.evaluation_animal not in t["animal_id"].unique().to_list()
+        seen.append(fold.evaluation_animal)
+        return loao.FoldFit(predict=lambda table: np.zeros(table.height))
+
+    result = loao.run(recs, _window_tables(recs), spy)
+    assert sorted(seen) == sorted(TRAIN_IDS)
+    assert result.fold_artifacts["train_M1"] == {}
+
+
+def _catboost_cv() -> loao.CVResult:
+    recs = prepare.load_recordings("train")
+    tables = {r.recording_id: features.feature_table(r)[0] for r in recs}
+    return loao.run(recs, tables, catboost_model.fit_fold)
+
+
+def test_catboost_end_to_end_on_synthetic_animals(
+    tmp_dirs, write_mat, monkeypatch
+) -> None:
+    """Screening + CatBoost through the LOAO loop (US3).
+
+    12 bursts per animal, so each training animal has enough matched pairs for the
+    FDR-controlled screen to select features.
+    """
+    monkeypatch.setattr(config, "CATBOOST", {**config.CATBOOST, "iterations": 100})
+    for k, i in enumerate((1, 2, 3, 4, 5, 6, 8, 9)):
+        events = [(20.0 + 40 * j, 26.0 + 40 * j) for j in range(12)]
+        x, m = synthetic_recording(500, 1000, events, seed=k)
+        write_mat(tmp_dirs["RAW_DIR"] / f"Day1_M{i}.mat", x, m, 1000.0)
+    prepare.prepare_all()
+
+    result = _catboost_cv()
+    assert result.per_animal.height == 8
+    assert min(result.per_animal["event_sensitivity"]) >= 0.8
+    # Each recording has exactly one trace, from the fold that held out its animal.
+    for animal, trace in result.traces.items():
+        assert trace["animal_id"].unique().to_list() == [animal]
+    all_ids = (
+        pl.concat(result.traces.values())["recording_id"].unique().sort().to_list()
+    )
+    assert all_ids == sorted(result.recordings_used)
+    for animal in TRAIN_IDS:
+        assert set(result.fold_artifacts[animal]) == {"screening", "importances"}
+        assert int(result.fold_params[animal]["n_selected"]) >= 1
+
+    again = _catboost_cv()
+    assert again.per_animal.equals(result.per_animal, null_equal=True)

@@ -18,10 +18,33 @@ Feature specs: `specs/`.
 uv run pytest
 caffeinate -i uv run python experiments/prepare_data.py   # prepare and cache all recordings
 caffeinate -i uv run python experiments/skeleton_loao.py  # 8-fold LOAO, logged to MLflow
+caffeinate -i uv run python experiments/compute_features.py  # build or reuse feature tables
+caffeinate -i uv run python experiments/catboost_loao.py     # screening + CatBoost LOAO
 uv run mlflow ui --backend-store-uri sqlite:///artifacts/mlflow/mlflow.db
 ```
 
 Terms are defined in [docs/glossary.md](docs/glossary.md).
+
+## Feature model
+
+Each 2 s window gets 29 candidate features in five families: morphology (10), rhythmicity
+(5), spectral (8), wavelet (4) and complexity (2). The definitions are in
+`src/mouse_seizure/features.py`. Inside each LOAO fold, the training animals alone decide
+which candidates are used:
+
+- In each training animal, a matched sample pairs every event's middle window with a
+  non-seizure window 10–60 s away.
+- tsfresh's relevance test is run on that sample (Mann–Whitney U, Benjamini–Yekutieli FDR
+  at 0.05).
+- A candidate is kept if it passes in at least 4 of the 7 training animals.
+- Three random-walk drift probes run as controls. None should pass.
+
+CatBoost is then trained with library defaults, unweighted, with a fixed seed, on the kept
+features.
+
+**Caveat.** The candidate list was chosen with the help of v1's ablations, which used these
+same 8 training animals. The LOAO numbers are therefore mildly optimistic. The test split
+is unaffected.
 
 ## Scoring
 

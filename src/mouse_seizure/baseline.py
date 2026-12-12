@@ -5,11 +5,13 @@ the compared models.
 """
 
 import numpy as np
+import polars as pl
 from sklearn.linear_model import LogisticRegression
 from sklearn.pipeline import Pipeline, make_pipeline
 from sklearn.preprocessing import StandardScaler
 
 from mouse_seizure import config
+from mouse_seizure.loao import Fold, FoldFit, training_frame
 
 
 def fit(X: np.ndarray, y: np.ndarray) -> Pipeline:
@@ -21,3 +23,14 @@ def fit(X: np.ndarray, y: np.ndarray) -> Pipeline:
 def predict_proba(model: Pipeline, X: np.ndarray) -> np.ndarray:
     """Seizure probability per window."""
     return model.predict_proba(X)[:, 1]
+
+
+def fit_fold(fold: Fold, training_tables: dict[str, list[pl.DataFrame]]) -> FoldFit:
+    """Fit on the training animals' window tables (the ``loao.run`` model callable)."""
+    train = training_frame(training_tables)
+    model = fit(train.select(config.DESCRIPTORS).to_numpy(), train["label"].to_numpy())
+    return FoldFit(
+        predict=lambda table: predict_proba(
+            model, table.select(config.DESCRIPTORS).to_numpy()
+        )
+    )

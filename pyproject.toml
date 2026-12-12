@@ -22,6 +22,7 @@ dependencies = [
     "scipy>=1.18.1",
     "timescoring>=0.0.7",
     "torch>=2.14.0",
+    "tsfresh>=0.21.2",
 ]
 
 [project.scripts]

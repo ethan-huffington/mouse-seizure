@@ -53,12 +53,15 @@ The signatures here are indicative. The names and the role of each argument are 
 ## loao (changed)
 
 - `FoldFit`: a dataclass with `predict: Callable[[pl.DataFrame], ndarray]`,
-  `artifacts: dict[str, pl.DataFrame]` and `params: dict[str, str]`.
+  `artifacts: dict[str, pl.DataFrame]`, `params: dict[str, str]` and
+  `metrics: dict[str, float]` (fit-time metrics such as `probe_failures`, logged on the
+  child run).
 - `run(recordings, tables: dict[str, pl.DataFrame], fit_fold) -> CVResult`:
   - It first rejects non-training recordings, before any work (SC-006 of feature 001,
     SC-003 here).
   - For each fold, it passes `fit_fold` only the training animals' tables.
-  - `CVResult` gains `fold_artifacts` and `fold_params`, both keyed by evaluation animal.
+  - `CVResult` gains `fold_artifacts`, `fold_params` and `fold_metrics`, all keyed by
+    evaluation animal.
   - Trace tables now include `animal_id`.
 
 ## baseline (feature 001)
@@ -70,8 +73,8 @@ The signatures here are indicative. The names and the role of each argument are 
 
 - `open_experiment(name: str) -> str`
 - `log_cv(result, settings, *, feature: str, extra_artifacts: dict[str, pl.DataFrame | dict | list] | None = None, extra_metrics: dict[str, float] | None = None) -> str`:
-  - Also logs each fold's `artifacts` as `<name>.parquet` and its `params` on the child
-    run.
+  - Also logs each fold's `artifacts` as `<name>.parquet`, and its `params` and
+    `metrics`, on the child run.
   - Writes `extra_artifacts` (tables as Parquet, others as JSON) and `extra_metrics` on
     the parent run.
 - `load_traces(parent_run_id: str) -> pl.DataFrame`: concatenates every child's

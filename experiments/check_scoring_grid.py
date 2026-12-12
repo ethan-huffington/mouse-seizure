@@ -22,7 +22,7 @@ GRIDS = (10, 40)
 
 
 def latest_events(animal: str) -> pl.DataFrame:
-    exp_id = tracking.open_experiment()
+    exp_id = tracking.open_experiment("e2e-skeleton")
     parents = mlflow.search_runs(
         [exp_id],
         filter_string="tags.run_kind = 'cv_parent'",

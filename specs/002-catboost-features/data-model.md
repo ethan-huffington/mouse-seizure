@@ -61,6 +61,7 @@ Long format, with one row per (training animal, feature or probe).
 | `training_animal` | str | The animal tested. |
 | `feature` | str | A candidate or probe name. |
 | `is_probe` | bool | |
+| `constant` | bool | The feature took one value in that animal's sample; it is not tested. |
 | `p_value` | float64 | tsfresh Mann–Whitney p-value. NaN if the feature was constant. |
 | `relevant` | bool | tsfresh's FDR decision for that animal. |
 | `n_pairs` | int | Matched pairs in that animal's sample. |

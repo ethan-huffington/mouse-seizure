@@ -9,7 +9,8 @@ import time
 
 import polars as pl
 
-from mouse_seizure import config, loao, prepare, tracking
+from mouse_seizure import baseline, config, loao, prepare, tracking
+from mouse_seizure.windows import window_table
 
 
 def settings(manifest: dict) -> dict:
@@ -44,7 +45,8 @@ def main() -> int:
     t0 = time.perf_counter()
     manifest = prepare.prepare_all()
     recordings = prepare.load_recordings("train", manifest)
-    result = loao.run(recordings)
+    tables = {r.recording_id: window_table(r)[0] for r in recordings if not r.excluded}
+    result = loao.run(recordings, tables, baseline.fit_fold)
 
     print("evaluation_animal  sensitivity  FA/h     AUPRC   prevalence")
     for row in result.per_animal.iter_rows(named=True):
@@ -63,8 +65,8 @@ def main() -> int:
     if result.excluded:
         print(f"excluded (shorter than one window): {', '.join(result.excluded)}")
 
-    tracking.open_experiment()
-    run_id = tracking.log_cv(result, settings(manifest))
+    tracking.open_experiment("e2e-skeleton")
+    run_id = tracking.log_cv(result, settings(manifest), feature="001-e2e-skeleton")
     print(f"\nparent run {run_id}  ({time.perf_counter() - t0:.0f} s)")
     return 0
 
