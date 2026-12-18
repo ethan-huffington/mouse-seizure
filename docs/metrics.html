@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Which number answers which question</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="wrap">
+
+  <header class="masthead">
+    <p class="eyebrow">Method notes &middot; 02 &middot; all features</p>
+    <h1>Which number answers which question</h1>
+    <p class="standfirst">
+      v2 computes many numbers: AUPRC, event F1, event sensitivity, false alarms per hour,
+      Cohen's &kappa; and more. Each one has a single job, and a single place in the
+      process where it does that job. This page maps them: what each number decides or
+      reports, at which phase, and on which animals.
+    </p>
+    <dl class="facts">
+      <div class="fact"><dt>Phases</dt><dd>6</dd></div>
+      <div class="fact"><dt>Numbers that choose</dt><dd>4</dd></div>
+      <div class="fact"><dt>Headlines</dt><dd>2</dd></div>
+      <div class="fact"><dt>Unselected estimate</dt><dd>test split only</dd></div>
+    </dl>
+  </header>
+
+  <section>
+    <h2>Three kinds of job</h2>
+    <p class="lede">
+      A number in v2 does one of three things. Keeping them apart is what stops a search
+      score from being mistaken for a result (constitution, Principle V).
+    </p>
+    <div class="outcomes">
+      <div class="outcome">
+        <span class="tag">Decides</span>
+        <p>Used to <b>choose</b> something: a feature, a model configuration, a
+          post-processing setting, a pipeline. A deciding number is computed only on
+          animals that the choice is allowed to see, and it is never the headline.</p>
+      </div>
+      <div class="outcome">
+        <span class="tag">Reports</span>
+        <p>Describes how good the result is, <b>after</b> every choice it depends on has
+          been made. The two headlines answer "did it find the seizures?" and "what did
+          that cost?". The others serve a named audience: the lab, the published
+          benchmark, the annotator.</p>
+      </div>
+      <div class="outcome">
+        <span class="tag">Checks</span>
+        <p>A sanity check or diagnostic. It can stop the work if it fails, but it never
+          chooses anything and is never a headline. AUPRC is a check everywhere except
+          stage 1, where it is the deciding score.</p>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>The map</h2>
+    <p class="lede">
+      Columns are the phases, in the order the work happens. Rows are the three jobs. Under
+      each phase is the set of animals its numbers are computed on, which is what decides
+      how far you can trust them.
+    </p>
+
+    <figure>
+      <div class="scroller">
+      <div class="map" role="table" aria-label="Metrics by phase and job">
+
+        <div></div>
+        <div class="map-phase"><span class="n">1</span><b>Screen features</b>
+          <span class="who">each fold's training animals</span><span class="state done">002 · done</span></div>
+        <div class="map-phase"><span class="n">2</span><b>Stage 1: tune the model</b>
+          <span class="who">4 grouped folds: train on 6, score 2</span><span class="state done">003 · done</span></div>
+        <div class="map-phase"><span class="n">3</span><b>Stage 2: tune post-processing</b>
+          <span class="who">each fold's 7 training animals</span><span class="state now">004 · next</span></div>
+        <div class="map-phase focus"><span class="n">4</span><b>Choose the pipeline</b>
+          <span class="who">the 8 evaluation animals' nested results</span><span class="state now">004 · rule fixed</span></div>
+        <div class="map-phase"><span class="n">5</span><b>Report development results</b>
+          <span class="who">8-fold LOAO, each animal held out once</span><span class="state now">004</span></div>
+        <div class="map-phase"><span class="n">6</span><b>Final evaluation</b>
+          <span class="who">the 10 test-split animals, once</span><span class="state next">later</span></div>
+
+        <div class="map-role">Decides<small>chooses something</small></div>
+        <div class="map-cell">
+          <div class="metric decides">screening vote<small>feature kept if its seizure vs non-seizure test passes in ≥ 4 training animals</small></div>
+        </div>
+        <div class="map-cell">
+          <div class="metric decides">mean per-animal AUPRC<small>ranks model configurations; poor ones pruned on the running mean after 2 folds</small></div>
+        </div>
+        <div class="map-cell">
+          <div class="metric decides">event F1, training animals<small>ranks post-processing settings inside each fold</small></div>
+        </div>
+        <div class="map-cell focus">
+          <div class="metric decides">nested event F1 + paired test<small>picks one of five candidate pipelines, by the rule below</small></div>
+        </div>
+        <div class="map-cell"></div>
+        <div class="map-cell"></div>
+
+        <div class="map-role">Reports<small>how good, after all choices</small></div>
+        <div class="map-cell"></div>
+        <div class="map-cell"></div>
+        <div class="map-cell"></div>
+        <div class="map-cell focus"></div>
+        <div class="map-cell">
+          <div class="metric headline">event sensitivity<small>headline: did it find the seizures?</small></div>
+          <div class="metric headline">false alarms per hour<small>headline: what did that cost?</small></div>
+          <div class="metric">burden error<small>the lab deliverable</small></div>
+          <div class="metric">sample F1, precision, recall<small>comparison with the published benchmark</small></div>
+          <div class="metric">Cohen's κ<small>agreement with one annotator</small></div>
+          <div class="metric">paired signed-rank p<small>whether a difference is outside the noise</small></div>
+        </div>
+        <div class="map-cell">
+          <div class="metric headline">event sensitivity</div>
+          <div class="metric headline">false alarms per hour</div>
+          <div class="metric">sample F1, precision, recall</div>
+          <div class="metric">Cohen's κ</div>
+          <div class="metric absent"><s>burden error</s><small>not reported: 8 of 10 test files are cut at 100 seizures</small></div>
+        </div>
+
+        <div class="map-role">Checks<small>sanity, never chooses</small></div>
+        <div class="map-cell">
+          <div class="metric check">drift probes<small>random-walk controls; none should pass</small></div>
+          <div class="metric check">selection stability<small>folds in which each feature was kept</small></div>
+        </div>
+        <div class="map-cell">
+          <div class="metric check">gain over defaults<small>did tuning help at all?</small></div>
+          <div class="metric check">AUPRC above prevalence<small>in every fold of the final runs</small></div>
+        </div>
+        <div class="map-cell">
+          <div class="metric check">setting at a range edge<small>the range may be too narrow</small></div>
+          <div class="metric check">spread of chosen settings<small>do folds agree?</small></div>
+        </div>
+        <div class="map-cell focus"></div>
+        <div class="map-cell">
+          <div class="metric check">AUPRC, event precision<small>diagnostics, never headlines</small></div>
+          <div class="metric check">feature importance<small>what each fold's model leaned on</small></div>
+        </div>
+        <div class="map-cell"></div>
+
+      </div>
+      </div>
+      <div class="legend">
+        <span style="--k: var(--signal)">decides: computed only on animals the choice may see</span>
+        <span style="--k: var(--ink)">headline</span>
+        <span style="--k: var(--ember)">choosing the pipeline (rule below)</span>
+      </div>
+      <figcaption>
+        The U-Net, when it is built, follows the same map with its own phases 2 and 3:
+        stage 1 again ranks by AUPRC, and stage 2 again ranks by event F1. Phase 6 then
+        compares the two chosen pipelines. Terms follow
+        <a href="glossary.md">docs/glossary.md</a>.
+      </figcaption>
+    </figure>
+  </section>
+
+  <section>
+    <h2>Why the deciding number changes from phase to phase</h2>
+    <p class="lede">
+      Each choice uses a number that measures exactly the thing being chosen, and nothing
+      the choice cannot affect.
+    </p>
+    <div class="tablewrap">
+    <table class="plain">
+      <thead><tr><th>phase</th><th>chooses</th><th>by</th><th>why that number</th></tr></thead>
+      <tbody>
+        <tr><td>1 · screen</td><td>which features</td><td>screening vote</td>
+          <td>A per-feature test of whether seizure windows differ from nearby non-seizure
+            windows. It needs no model, so it can run before one exists.</td></tr>
+        <tr><td>2 · stage 1</td><td>model settings</td><td>AUPRC</td>
+          <td>The model's job is to rank windows. AUPRC scores ranking and needs no
+            threshold, so the model can be judged before the threshold is chosen.</td></tr>
+        <tr><td>3 · stage 2</td><td>post-processing</td><td>event F1</td>
+          <td>Post-processing decides which seizures are found and which false alarms are
+            made. Event F1 combines both into one number, which a search needs. The two
+            headlines are kept apart for reporting, because they trade off.</td></tr>
+        <tr><td>4 · choose</td><td>the pipeline</td><td>nested event F1 + paired test</td>
+          <td>By now every candidate is a complete pipeline with honest per-animal event
+            results, so they are compared on the same footing as stage 2. The paired test
+            stops a difference inside the noise from deciding.</td></tr>
+      </tbody>
+    </table>
+    </div>
+  </section>
+
+  <section>
+    <h2>Where an honest number comes from</h2>
+    <p class="lede">
+      Every choice made by looking at the 8 training animals makes later numbers on those
+      same animals optimistic. Some steps remove that bias; most only label it.
+    </p>
+    <ul>
+      <li><b>Screening and fitting</b> happen inside each fold, so they never see the
+        evaluation animal. No bias.</li>
+      <li><b>Stage 1</b> chose model settings by looking at all 8 animals. Every later LOAO
+        number for those models is a <em>selected maximum</em>.</li>
+      <li><b>Stage 2</b> is nested: each animal is scored with settings chosen on the other 7.
+        That removes the post-processing bias, but not stage 1's.</li>
+      <li><b>Phase 4</b> picks among candidates by their nested results on all 8 animals.
+        That is one more selection, so the chosen pipeline's numbers stay a selected
+        maximum.</li>
+      <li><b>The test split</b> has influenced nothing. Its numbers are the only unselected
+        estimate, which is why it is run once, after every choice is frozen.</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>Phase 4: choosing among five finished pipelines</h2>
+    <p class="lede">
+      Phase 4 is easy to misread as "which model do we tune the thresholds on?". It comes
+      later than that: every candidate has its post-processing tuned first.
+    </p>
+    <ul>
+      <li><b>All five candidates get stage 2.</b> Each gets its own nested post-processing
+        search in phase 3. They are all CatBoost, on the same 29 features:
+        <ul>
+          <li>configurations 26, 25 and 27: stage 1's top three by AUPRC (0.7611, 0.7610,
+            0.7610), all with square-root balanced class weights;</li>
+          <li>configuration 21: the best tuned model with no class weights (0.7584), added
+            because the top three are near copies;</li>
+          <li>feature 002's untuned model (0.7487), to measure what tuning bought.</li>
+        </ul></li>
+      <li><b>So phase 4 compares five complete pipelines</b>, each with per-animal event
+        results that no animal influenced.</li>
+      <li><b>The metric is fixed</b>: nested event F1, the same ranking score as stage 2
+        (Principle V). The headlines are reported for all five whatever the choice.</li>
+    </ul>
+    <div class="outcomes">
+      <div class="outcome">
+        <span class="tag">The rule · fixed 2026-12-18</span>
+        <p><b>Keep configuration 26, AUPRC rank 1, unless another candidate beats it
+          clearly.</b> Another candidate wins only if its mean nested event F1 is higher
+          <em>and</em> the paired test against configuration 26 gives p &lt; 0.05. If
+          several qualify, the highest mean wins. Switching needs evidence; with 8
+          animals, that means nearly every animal must agree.</p>
+      </div>
+      <div class="outcome">
+        <span class="tag">Not chosen</span>
+        <p><b>Highest mean, outright</b> could pick a winner on noise among near-equal
+          models. <b>Always configuration 26</b> would make the comparison purely
+          informational.</p>
+      </div>
+    </div>
+    <p class="pivot">
+      <b>Two questions the extra candidates answer.</b> The untuned model, compared with the
+      chosen pipeline, says what tuning got us. Configuration 21, compared with
+      configuration 26, says whether class weighting helps at event level once each model
+      has its own threshold. Both comparisons carry a paired p-value.
+    </p>
+  </section>
+
+  <footer>
+    <span>Status: features 001&ndash;003 done; feature 004 specified, not yet run.</span>
+    <span>See also <a href="search-strategy.html">why the model and the threshold are tuned
+      separately</a>. Project rules: constitution Principles II, III, V and VIII.</span>
+  </footer>
+
+</div>
+</body>
+</html>
