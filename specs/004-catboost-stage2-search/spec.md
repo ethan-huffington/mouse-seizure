@@ -306,9 +306,10 @@ it is unchanged.
 
 ## Assumptions
 
-- Scoring one setting on all 40 training recordings takes about 0.5 s (measured on the
-  development laptop). A set of about 1,000 settings therefore costs about 8 minutes per
-  candidate, and the plan sizes the set within SC-003.
+- Scoring one setting on all 40 training recordings takes about 0.24 s with cached
+  traces (measured at planning, research R6). The planned grid of 2,820 settings
+  therefore costs about 11 minutes per candidate and about 1 hour for all five, within
+  SC-003.
 - A setting's score on an animal does not depend on the fold, because the traces are
   already out-of-fold. Each setting is therefore scored once per animal, and the nested
   selection reuses those scores. This is equivalent to rescoring per fold, and 8 times
