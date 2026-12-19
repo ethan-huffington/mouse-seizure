@@ -313,3 +313,243 @@ def test_log_cv_extra_tags(store) -> None:
     tags = MlflowClient().get_run(parent_id).data.tags
     assert tags["search_run_id"] == "xyz" and tags["selected_maximum"] == "true"
     assert tags["run_kind"] == "cv_parent"
+
+
+# --- stage-2 records (004) -------------------------------------------------------
+
+
+def test_log_cv_without_traces_logs_no_trace_file(store) -> None:
+    result = dataclasses.replace(_result(), traces={})
+    parent_id = tracking.log_cv(result, {"threshold": 0.5}, feature="x")
+    client = MlflowClient()
+    for child in _children(client, parent_id).values():
+        assert {f.path for f in client.list_artifacts(child.info.run_id)} == {
+            "events.parquet"
+        }
+    assert client.get_run(parent_id).data.metrics["event_f1_mean"] > 0
+
+
+@pytest.fixture(scope="module")
+def stage2_parts():
+    from test_stage2 import SMALL, _synthetic
+
+    from mouse_seizure import stage2
+
+    traces, recs = _synthetic()
+    definition = stage2.grid_definition(SMALL)
+    grid = stage2.setting_grid(definition)
+    table = stage2.score_table(traces, recs, grid)
+    choices = stage2.fold_choices(table, grid)
+    result = stage2.nested_result(traces, recs, choices, grid)
+    frozen = stage2.frozen_choice(table, grid)
+    return definition, grid, table, choices, result, frozen
+
+
+def _log_candidate(stage2_parts, candidate) -> str:
+    from mouse_seizure import config, stage2
+
+    definition, _grid, table, choices, result, frozen = stage2_parts
+    settings, tags, artifacts, metrics = stage2.candidate_record(
+        candidate,
+        table,
+        choices,
+        frozen,
+        definition,
+        seconds=12.5,
+        source_experiment="catboost-stage1",
+    )
+    tracking.open_experiment(config.STAGE2.experiment)
+    return tracking.log_cv(
+        result,
+        settings,
+        feature=tracking.STAGE2_FEATURE,
+        extra_artifacts=artifacts,
+        extra_metrics=metrics,
+        tags=tags,
+    )
+
+
+def test_stage2_candidate_run_layout(store, stage2_parts) -> None:
+    from mouse_seizure import config, stage2
+
+    candidate = config.CANDIDATES[0]
+    run_id = _log_candidate(stage2_parts, candidate)
+    client = MlflowClient()
+    run = client.get_run(run_id)
+    tags, params, metrics = run.data.tags, run.data.params, run.data.metrics
+
+    assert tags["feature"] == "004-catboost-stage2-search"
+    assert tags["run_kind"] == "cv_parent" and tags["stage"] == "2"
+    assert tags["candidate"] == candidate.name
+    assert tags["source_run_id"] == candidate.run_id
+    assert tags["source_experiment"] == "catboost-stage1"
+    assert tags["selected_maximum"] == "true"
+    assert tags["score_table_run_id"] == "computed"
+    assert {"git_commit", "git_dirty"} <= set(tags)
+
+    assert params["candidate"] == candidate.name
+    assert params["configuration"] == str(candidate.configuration)
+    assert params["class_weights"] == candidate.class_weights
+    assert params["auprc_rank"] == str(candidate.auprc_rank)
+    assert params["grid_size"] == "64"
+    assert params["grid_hash"] == stage2.grid_hash(stage2_parts[0])
+    assert params["tie_break"] == "lowest setting index"
+    assert params["bridge_cap_s"] == str(config.STAGE2.bridge_cap_s)
+    assert params["selection_hash"] == stage2.selection_hash(stage2_parts[0])
+    assert int(params["n_selectable"]) <= 64
+    for f in ("setting_id", *stage2.FIELDS):
+        assert f"frozen.{f}" in params
+
+    for key in (
+        "event_f1_mean",
+        "event_sensitivity_mean",
+        "false_alarms_per_hour_mean",
+        "provisional_event_f1_mean",
+        "provisional_event_sensitivity_mean",
+        "provisional_false_alarms_per_hour_mean",
+        "frozen_mean_event_f1",
+        "frozen_mean_event_sensitivity",
+        "frozen_mean_false_alarms_per_hour",
+        "provisional_burden_error_eph_mean",
+        "provisional_abs_burden_error_eph_mean",
+        "n_edge_folds",
+        "n_bound_folds",
+        "seconds",
+    ):
+        assert key in metrics, key
+    assert metrics["seconds"] == 12.5
+
+    files = {f.path for f in client.list_artifacts(run_id)}
+    assert {
+        "per_animal_metrics.parquet",
+        "summary.parquet",
+        "metric_jobs.json",
+        "recordings_used.json",
+        "score_table.parquet",
+        "fold_choices.parquet",
+        "frozen_setting.json",
+        "setting_grid.json",
+    } <= files
+    logged = pl.read_parquet(
+        mlflow.artifacts.download_artifacts(
+            run_id=run_id, artifact_path="score_table.parquet"
+        )
+    )
+    assert logged.equals(stage2_parts[2])
+    grid_json = json.loads(
+        mlflow.artifacts.load_text(f"runs:/{run_id}/setting_grid.json")
+    )
+    assert stage2.setting_grid(grid_json) == stage2_parts[1]
+
+    kids = _children(client, run_id)
+    assert len(kids) == 8
+    child = kids["train_M1"]
+    for p in (
+        "training_animals",
+        "pp.setting_id",
+        "pp.onset",
+        "pp.continuation",
+        "pp.smooth_s",
+        "pp.merge_gap_s",
+        "pp.min_duration_s",
+        "edge_flags",
+        "bound_flags",
+    ):
+        assert p in child.data.params, p
+    assert {"inner_mean_event_f1", "n_tied", "event_f1"} <= set(child.data.metrics)
+    assert {f.path for f in client.list_artifacts(child.info.run_id)} == {
+        "events.parquet"
+    }
+
+
+def test_find_stage2_score_table(store, stage2_parts) -> None:
+    from mouse_seizure import config, stage2
+
+    tracking.open_experiment(config.STAGE2.experiment)
+    candidate = config.CANDIDATES[0]
+    ghash = stage2.grid_hash(stage2_parts[0])
+    assert tracking.find_stage2_score_table(candidate.run_id, ghash) is None
+    first = _log_candidate(stage2_parts, candidate)
+    _log_candidate(stage2_parts, candidate)
+    assert tracking.find_stage2_score_table(candidate.run_id, ghash) == first
+    assert tracking.find_stage2_score_table(candidate.run_id, "other") is None
+    assert tracking.find_stage2_score_table("other-run", ghash) is None
+
+
+def _summary_inputs(run_ids: dict[str, str]):
+    from mouse_seizure import config, stage2
+
+    selection = {
+        "rule": stage2.RULE,
+        "reference": "c26",
+        "alpha": 0.05,
+        "candidates": [
+            {"name": n, "mean_nested_event_f1": 0.8, "p_vs_reference": None}
+            | {"qualifies": False}
+            for n in run_ids
+        ],
+        "chosen": "c26",
+        "chosen_run_id": "stage2-c26",
+        "frozen_setting": {"setting_id": 3, "onset": 0.9},
+        "chosen_means": {
+            "event_f1": 0.81,
+            "event_sensitivity": 0.9,
+            "false_alarms_per_hour": 4.0,
+            "burden_error_eph": -0.2,
+            "abs_burden_error_eph": 5.0,
+        },
+        "untuned_qualifies": False,
+        "outcome": "orders_agree",
+    }
+    comparisons = pl.DataFrame({"comparison": ["class_weights"], "p": [0.3]})
+    two = pl.DataFrame({"model": ["c26"], "postprocessing": ["nested"]})
+    rankings = pl.DataFrame({"candidate": ["c26"], "auprc_rank": [1]})
+    settings = {
+        "rule": stage2.RULE,
+        "alpha": config.STAGE2.alpha,
+        "reference": config.STAGE2.reference,
+        "grid_hash": "g1",
+        "bridge_cap_s": 2.0,
+        "selection_hash": "h1",
+        **{f"candidate.{n}": r for n, r in run_ids.items()},
+        **{f"stage2.{n}": f"s-{n}" for n in run_ids},
+    }
+    return selection, comparisons, two, rankings, settings
+
+
+def test_stage2_summary_run_and_lookup(store) -> None:
+    from mouse_seizure import config
+
+    tracking.open_experiment(config.STAGE2.experiment)
+    run_ids = {"c26": "r26", "untuned": "rU"}
+    assert tracking.find_stage2_summary("h1", run_ids) is None
+    run_id = tracking.log_stage2_summary(*_summary_inputs(run_ids))
+    client = MlflowClient()
+    run = client.get_run(run_id)
+    assert run.data.tags["run_kind"] == "stage2_summary"
+    assert run.data.tags["feature"] == "004-catboost-stage2-search"
+    assert run.data.tags["chosen_candidate"] == "c26"
+    assert run.data.tags["chosen_run_id"] == "stage2-c26"
+    assert run.data.tags["outcome"] == "orders_agree"
+    assert "verdict" not in run.data.tags
+    assert run.data.params["candidate.c26"] == "r26"
+    assert run.data.metrics["chosen_mean_nested_event_f1"] == pytest.approx(0.81)
+    assert run.data.metrics["chosen_false_alarms_per_hour_mean"] == pytest.approx(4.0)
+    assert run.data.metrics["chosen_burden_error_eph_mean"] == pytest.approx(-0.2)
+    assert run.data.metrics["chosen_abs_burden_error_eph_mean"] == pytest.approx(5.0)
+    assert run.data.metrics["untuned_qualifies"] == 0
+    assert run.data.metrics["n_comparisons"] == 1
+    files = {f.path for f in client.list_artifacts(run_id)}
+    assert files == {
+        "selection.json",
+        "comparisons.parquet",
+        "two_by_two.parquet",
+        "rankings.parquet",
+    }
+    sel = json.loads(mlflow.artifacts.load_text(f"runs:/{run_id}/selection.json"))
+    assert sel["frozen_setting"]["setting_id"] == 3
+
+    assert tracking.find_stage2_summary("h1", run_ids) == run_id
+    assert tracking.find_stage2_summary("h2", run_ids) is None
+    assert tracking.find_stage2_summary("h1", {**run_ids, "c26": "other"}) is None
+    assert tracking.find_stage2_summary("h1", {"c26": "r26"}) is None

@@ -6,7 +6,21 @@
 
 **Status**: Draft
 
-**Input**: User description: "CatBoost stage-2 search: tune post-processing (hysteresis thresholds, smoothing, merge gap, minimum duration) against event F1 on the saved out-of-fold traces of feature 003's three final runs, without refitting. Nested inside the 8-fold LOAO: in each fold, choose the settings on the 7 training animals' traces and score the held-out animal. The threshold range must reach well above 0.5, because the tuned models use class weights. Include feature 002's untuned run as a fourth candidate, so whether stage-1 tuning helped at event level gets a fair answer. Fix the rule for choosing among the candidates in this spec, before results are seen (003 FR-015a). Report event sensitivity and false alarms per hour as headlines; event F1 ranks only. No refitting, no U-Net, no test split." (Owner invoked `/speckit-specify` with no text, directly after this plan was proposed. The plan is taken as the description.) Clarified 2026-12-18: the untuned run is eligible to be chosen; the selection rule is FR-013's; and configuration 21, the best tuned unweighted model, is added as a fifth candidate, because 003's top three are near copies and cannot test the AUPRC ranking at event level.
+**Input**: User description: "CatBoost stage-2 search: tune post-processing (hysteresis thresholds, smoothing, merge gap, minimum duration) against event F1 on the saved out-of-fold traces of feature 003's three final runs, without refitting. Nested inside the 8-fold LOAO: in each fold, choose the settings on the 7 training animals' traces and score the held-out animal. The threshold range must reach well above 0.5, because the tuned models use class weights. Include feature 002's untuned run as a fourth candidate, so whether stage-1 tuning helped at event level gets a fair answer. Fix the rule for choosing among the candidates in this spec, before results are seen (003 FR-015a). Report event sensitivity and false alarms per hour as headlines; event F1 ranks only. No refitting, no U-Net, no test split." (Owner invoked `/speckit-specify` with no text, directly after this plan was proposed. The plan is taken as the description.) Clarified 2026-12-18: the untuned run is eligible to be chosen; the selection rule is FR-013's; and configuration 21, the best tuned unweighted model, is added as a fifth candidate, because 003's top three are near copies and cannot test the AUPRC ranking at event level. Amended 2026-12-18, after the first full run (summary run
+`62ada3fd26f94978929071bf542549ad`, now superseded): every fold's chosen setting sat at the
+upper edge of the merge-gap and minimum-duration ranges, and the untuned model's at the
+lower edge of the onset range. The owner widened the grid (FR-004a) and replaced the
+one-word model-versus-post-processing verdict with the two effects reported separately
+(FR-016). The widened range was chosen after seeing results on these same 8 animals; the
+selection within it stays nested, and the test split stays unused. Amended again
+2026-12-19, after the widened run (summary run `e6888d1e7da94725b317aa69bda5225b`, now
+superseded): every fold chose the 6 s maximum merge gap. The scorer credits one detection
+spanning several annotated events with all of them, so event F1 rewards merging that
+undercounts seizures (by 2.6 events/h, against 23.5 annotated). The owner capped how far a
+chosen setting may bridge (FR-004b) and added the seizure-count error, signed and
+absolute, to the reported metrics (FR-016). The cap removes the systematic undercount;
+it does not make each animal's count more accurate. The scored grid is unchanged; only which settings a fold may choose
+changed.
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -180,6 +194,16 @@ it is unchanged.
 - **FR-004**: The threshold range MUST reach at least 0.95 and extend below 0.5, so it
   covers the scale of every candidate. The tuned models' median seizure-window
   probability is 0.94, against 0.77 for the untuned model. All ranges MUST be recorded.
+- **FR-004a** (amendment, 2026-12-18): The ranges MUST extend beyond the edges the first
+  run hit: onset thresholds down to 0.10, smoothing up to 4 s, merge gaps up to 6 s and
+  minimum durations up to 6 s.
+- **FR-004b** (amendment, 2026-12-19): A fold MUST choose only among settings that bridge
+  gaps of at most 2 s, where a setting bridges the larger of its merge gap and half its
+  smoothing width. Every setting in the grid is still scored and recorded. A parameter
+  held at its largest value by this cap MUST be reported as bound by the cap, not as at
+  the edge of its range. Rationale: event F1 as scored cannot see merging, and 4.2% of
+  annotated inter-event gaps are under 2 s, so the cap keeps the annotator's distinct
+  events distinct.
 - **FR-005**: Everything else in event formation and scoring MUST stay fixed: the window
   probabilities are averaged onto the same 10 Hz grid, and events are scored with the same
   rodent-scale parameters (Principle IV).
@@ -206,7 +230,8 @@ it is unchanged.
   setting (event sensitivity and false alarms per hour as headlines; event F1, event
   precision, sample-level F1, precision and recall, burden error and Cohen's κ, each with
   its job stated, Principle V), a summary over the 8 animals, and the 8 chosen settings.
-  Any chosen setting at the edge of a range MUST be flagged.
+  Any chosen setting at the edge of a range, or bound by the cap (FR-004b), MUST be
+  flagged.
 - **FR-012**: Each candidate MUST also get a frozen setting, chosen the same way on all 8
   training animals. It is what a later test-split evaluation would use. Its own LOAO score
   is a selected maximum; the nested result is the development estimate.
@@ -233,8 +258,15 @@ it is unchanged.
   is a property of n = 8 and is stated.
 - **FR-016**: The results MUST include the 2 × 2 comparison of User Story 3: {untuned model,
   chosen tuned model} × {provisional setting, nested stage-2 setting}, on event
-  sensitivity, false alarms per hour and event F1. It MUST say whether the model or the
-  post-processing accounts for the larger change, or that the data cannot separate them.
+  sensitivity, false alarms per hour, event F1 and the seizure-count error (burden error,
+  predicted minus annotated events per hour), both signed (bias) and absolute (each
+  animal's accuracy; added 2026-12-19, because signed errors cancel across animals). It
+  MUST report the two effects
+  separately, each with its paired test: the post-processing effect for each candidate
+  (nested against provisional), and the model effect under tuned post-processing (chosen
+  tuned model against the untuned model, both nested). It does not reduce them to one
+  word (amendment, 2026-12-18: a one-word verdict depends on which model the
+  post-processing effect is measured on).
 - **FR-017**: The results MUST show the four tuned candidates' event-F1 ranking beside
   their AUPRC ranking, and state which of the explanatory page's three outcomes of the
   top-3 check occurred. They MUST also compare configurations 26 and 21 (class weights
@@ -286,7 +318,7 @@ it is unchanged.
   setting chosen using its own traces.
 - **SC-002**: The provisional setting reproduces every candidate run's logged per-animal
   event metrics exactly.
-- **SC-003**: The whole stage-2 search, all five candidates, finishes in under 2 hours on
+- **SC-003**: The whole stage-2 search, all five candidates, finishes in under 4 hours on
   the development laptop, with no model fitted. (Configuration 21's final run, about 35
   minutes, is separate and comes first.)
 - **SC-003a**: Configuration 21's final run has 8 folds and 40 traces that load from its run
@@ -297,8 +329,8 @@ it is unchanged.
 - **SC-006**: For each candidate, the headline numbers (event sensitivity, false alarms per
   hour) are reported for both the provisional and the nested setting, with run
   identifiers.
-- **SC-007**: Every chosen setting at the edge of a range is reported; none goes
-  unreported.
+- **SC-007**: Every chosen setting at the edge of a range or bound by the cap is reported;
+  none goes unreported.
 - **SC-008**: Exactly one candidate and one frozen setting are recorded as the chosen
   pipeline, with the rule's evidence.
 - **SC-009**: The explanatory page's figures are reproduced exactly by rerunning the
@@ -307,9 +339,9 @@ it is unchanged.
 ## Assumptions
 
 - Scoring one setting on all 40 training recordings takes about 0.24 s with cached
-  traces (measured at planning, research R6). The planned grid of 2,820 settings
-  therefore costs about 11 minutes per candidate and about 1 hour for all five, within
-  SC-003.
+  traces (measured at planning, research R6). The first grid of 2,820 settings took 42
+  minutes for all five candidates. The widened grid of 12,720 settings costs about 3 hours,
+  within SC-003 as amended.
 - A setting's score on an animal does not depend on the fold, because the traces are
   already out-of-fold. Each setting is therefore scored once per animal, and the nested
   selection reuses those scores. This is equivalent to rescoring per fold, and 8 times

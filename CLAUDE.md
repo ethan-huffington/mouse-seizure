@@ -23,7 +23,7 @@ that calls for it.
 uv run pytest
 ruff check --fix && ruff format
 uv add <pkg>            # never pip; never hand-edit dependency tables
-caffeinate -i uv run python experiments/<script>.py   # long runs
+caffeinate -s uv run python experiments/<script>.py   # long runs
 ```
 
 ## Hygiene (public repo)

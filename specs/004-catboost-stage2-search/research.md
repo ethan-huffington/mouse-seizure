@@ -98,6 +98,76 @@ decimals. The provisional setting (0.50 / 0.50 / none / 0.5 s / 1 s) is in the g
 QMC samplers (non-adaptive, but a study object adds nothing over `itertools.product`
 when every setting is evaluated anyway).
 
+## R4a. The widened grid (amendment, 2026-12-18; FR-004a)
+
+**Why.** In the first full run (summary `62ada3fd…`, superseded), all 40 fold choices used
+the largest merge gap and minimum duration (3 s), the untuned model chose the lowest onset
+(0.30) in 8 of 8 folds and configuration 21 in 7, and 28 of 40 chose the largest smoothing
+(2 s). The optimum lay outside the grid.
+
+**Decision.** One grid replaces the first:
+
+| parameter | values | count |
+|---|---|---|
+| onset threshold | 0.10, 0.15, 0.20, 0.25, then as R4 | 16 |
+| continuation drop | as R4, continuation ≥ 0.10 | 4 (53 valid pairs) |
+| smoothing | none, 1, 2, 3, 4 s | 5 |
+| merge gap | 0.5, 1, 2, 3, 4, 6 s | 6 |
+| minimum duration | 0.5, 1, 1.5, 2, 3, 4, 5, 6 s | 8 |
+
+53 × 5 × 6 × 8 = **12,720 settings**, about 3 h for all five candidates in series.
+
+**Caveat.** The range was widened after seeing results on the same 8 animals. Selection
+within it stays nested per fold, so the leak is limited to the choice of range; the test
+split remains the unselected estimate. The median annotated event lasts 5.6 s, so long
+minimum durations discard real seizures; event sensitivity is reported beside every
+choice.
+
+## R4b. The bridge cap (amendment, 2026-12-19; FR-004b)
+
+**Why.** In the widened run (summary `e6888d1e…`, superseded), all 40 fold choices and all
+5 frozen settings used the 6 s maximum merge gap. The scorer (`timescoring`, rodent-scale
+parameters) counts a reference event as detected when any detection overlaps it, so one
+detection spanning three annotated events scores three hits and no false alarm, exactly as
+three separate detections do. Merging therefore costs event F1 nothing and removes
+fragment false alarms; only the 60 s maximum event duration limits it. The chosen
+pipelines undercounted seizures by 2.6 events/h per animal, against 23.5 annotated.
+Widening the merge gap again would chase the same artefact.
+
+**Decision.** A setting bridges `max(merge_gap_s, smooth_s / 2)`: the merge gap joins
+events directly, and a median filter of width w fills dips shorter than w / 2. A fold may
+choose only settings that bridge at most `config.STAGE2.bridge_cap_s` = 2 s, which keeps
+6,360 of the 12,720 settings (merge gaps 0.5, 1 and 2 s; every smoothing value, since 4 s
+bridges exactly 2 s). The cap is applied before selection in every fold, so the nested
+estimate stays honest for the capped pipeline. A parameter held at its largest value by
+the cap is reported as **bound**, separately from grid edges.
+
+The 2 s value comes from the annotation, not from scores: 4.2% of the 22,530 annotated
+inter-event gaps in the training split are under 2 s, against 15.4% under 6 s. Caps of 1 s
+and 2 s gave the same nested results for every candidate in a read-only check, because
+4 s smoothing already bridges 2 s.
+
+**Reuse.** The grid is unchanged, so the widened run's score tables (which depend only on
+the traces and the grid) are reused, not rescored; each is still checked against its
+source run (SC-002). A summary run is identified by a selection hash over the grid hash
+and the cap. The seizure-count error (burden error) is added to every comparison and to
+the 2 × 2 table, because it is the metric that sees merging, both signed and absolute.
+
+**What the cap does and does not do.** In the read-only check, c26's mean signed count
+error went from −2.6 events/h uncapped to −0.2 capped: the systematic undercount goes.
+Its mean absolute count error went from 4.6 to 5.0 events/h: each animal's count is
+about as wrong either way, by roughly 20% of the 23.5 annotated events/h, now from false
+alarms and misses rather than merging. The signed mean alone would overstate the cap's
+benefit, so both are reported. The cap's case is that event F1 and sensitivity are not
+inflated by merged credit and the pooled count is unbiased, not that per-animal counts
+improve.
+
+**Alternatives.** Widening the merge gap further: rejected, it exploits the scorer.
+Shrinking the grid to merge gaps of 2 s or less and rescoring: same choices, but it
+discards the evidence for the cap and costs about 70 minutes. Adding a count-error
+penalty to the objective: rejected, it needs a constitution amendment (Principle V makes
+event F1 the stage-2 ranking metric).
+
 ## R5. Event F1 per animal, and the score table
 
 **Decision.** For each candidate, setting and recording, form events and score them with
@@ -205,10 +275,10 @@ false alarms per hour and event F1:
 4. **The 2 × 2 table**: {untuned, chosen} × {provisional, nested} means, built from 1
    and 2.
 
-The verdict FR-016 asks for, on event F1: if exactly one of "post-processing effect for
-the chosen pipeline" and "model effect under nested settings" has p < 0.05, that one
-accounts for the larger change. If both do, the one with the larger mean difference
-does. If neither does, the data cannot separate them.
+FR-016 (as amended) reports the two effects separately, each with its test, and does not
+reduce them to one word: the post-processing effect for every candidate (item 1) and the
+model effect under nested settings (item 2). The first run's one-word verdict rule
+depended on which model's post-processing effect was used (R14), so it was dropped.
 
 If the untuned model is chosen, "the chosen pipeline" in 2 is configuration 26 instead,
 so the model comparison still has two sides.
@@ -266,3 +336,67 @@ result, which satisfies Principle VIII.
 - `docs/metrics.html` gets its status updated.
 - New glossary terms: post-processing setting, candidate, hysteresis (onset and
   continuation thresholds), nested selection, frozen setting, chosen pipeline.
+
+## R14. Outcomes (measured 2026-12-18 and 2026-12-19)
+
+The search ran three times. Only the last counts; the first two are kept in MLflow, tagged
+`superseded_by = 57893aad8b034010b75610bd9bc8b35b` with a reason.
+
+| run | grid | choice | summary | runtime | why superseded |
+|---|---|---|---|---|---|
+| 1 | 2,820 settings | unrestricted | `62ada3fd26f94978929071bf542549ad` | 42.4 min | every fold at a grid edge (R4a) |
+| 2 | 12,720 settings | unrestricted | `e6888d1e7da94725b317aa69bda5225b` | 141.2 min | every fold at the 6 s merge gap, a scorer artefact (R4b) |
+| 3 | 12,720 settings | bridge ≤ 2 s | `57893aad8b034010b75610bd9bc8b35b` | 0.3 min (run 2's score tables reused) | – |
+
+**Configuration 21's final run** (FR-001a): `319b16db92054f5e8a98788eef7808ca`, 30 min.
+AUPRC 0.758, above prevalence in all 8 folds; at threshold 0.5, event sensitivity 0.923,
+5.4 false alarms per hour, event F1 0.841, which is close to the untuned model and unlike the
+class-weighted ones.
+
+**Regressions** (T008): the skeleton rerun `aa4b3a3b5fb84ed4881b5ee6ba48ba49` and the
+feature 002 rerun `7d60f7dd504d4b0e8ded4bd22d9b73da` are identical to `12fedec2…` and
+`b2ed33ac…` in params, metrics and every trace probability.
+
+**Runtime** (SC-003): building the five 12,720-setting score tables took 141.2 min in
+series (26–30 min each), under the 4 h limit. The capped choice reused them.
+
+**Provisional check** (SC-002): passed for all five in every run, including on the reused
+score tables. Float32 trace storage does not change any event at threshold 0.5.
+
+**Results** (run 3; selected maxima; means over 8 animals; frozen setting as
+onset/continuation · smoothing · merge gap · minimum duration):
+
+| candidate | stage-2 run | frozen setting | provisional F1 | nested F1 | nested sens | nested FA/h | nested \|count error\| |
+|---|---|---|---|---|---|---|---|
+| c26 | `40043f761e1244669cbc51cedd39aff8` | 0.50/0.20 · 4 s · 2 s · 4 s | 0.764 | 0.858 | 0.901 | 3.73 | 4.96 |
+| c25 | `cd57244c10fb4bd9840347da2491e681` | 0.50/0.20 · 4 s · 2 s · 4 s | 0.763 | 0.858 | 0.898 | 3.68 | 5.06 |
+| c27 | `0190eed8cd0b477c85a6ef805874cae1` | 0.50/0.20 · 4 s · 2 s · 4 s | 0.765 | 0.859 | 0.900 | 3.68 | 4.93 |
+| c21 | `ba033bbb401c4e938a3d668643648732` | 0.30/0.10 · 4 s · 2 s · 4 s | 0.840 | 0.858 | 0.889 | 3.35 | 5.17 |
+| untuned | `dfa9ee32a3514fae8bf2c70a0aec4ebd` | 0.30/0.10 · 4 s · 2 s · 4 s | 0.842 | 0.860 | 0.889 | 3.31 | 4.95 |
+
+**Edges and bounds** (SC-007): merge gap and smoothing are bound by the cap in all 40
+folds (merge gap 0.5 s in 2 folds, where 4 s smoothing already bridges 2 s). Continuation
+sits at its edge (drop 0.3) in 8 of 8 folds for c26, c25 and c27, and 3 of 8 for c21 and
+the untuned model. Minimum duration is 3 or 4 s, inside its range. In run 2, every fold
+chose the 6 s merge gap, and the SqrtBalanced models also chose the largest smoothing and
+drop.
+
+**Selection** (FR-013): p against c26 on nested event F1: c25 0.55, c27 1.00, c21 0.74,
+untuned 0.74. None qualifies; c26 is the chosen pipeline, with setting 4053.
+
+**Top-3 outcome**: `orders_differ_within_noise`. Nested F1 ranks the tuned models 27, 21,
+26, 25, against 26, 25, 27, 21 by AUPRC, over a spread of 0.001.
+
+**Effects** (FR-016): post-processing raises c26's event F1 by +0.095 (p = 0.0078) and the
+untuned model's by +0.018 (p = 0.25). The model effect under nested settings is −0.001
+(p = 0.74) on event F1, +0.42 false alarms per hour (p = 0.0078) and +0.012 sensitivity
+(p = 0.15). Class weights (c26 against c21): −0.00004 event F1 (p = 0.74), +0.38 false
+alarms per hour (p = 0.0078).
+
+**Seizure counts** (R4b): mean signed count error per animal −0.18 events/h for c26 (−2.60
+uncapped), mean absolute 4.96 (4.59 uncapped), against 23.5 annotated. Per-animal errors
+run from −8.3 to +7.1. Post-processing cut c26's absolute error from 11.98 (p = 0.0078);
+the untuned model's did not change (4.80 to 4.95, p = 0.95).
+
+**Checks**: SC-001 (leakage) passed on all 40 fold choices of run 3, which also all bridge
+at most 2 s. SC-004 (reproducibility) passed: c26's score table, rebuilt from its traces, equals the one logged in run 2 and reused in run 3; its fold choices, nested metrics and frozen setting, and the selection and all 60 comparisons, rebuilt identically.

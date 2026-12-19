@@ -39,7 +39,7 @@ Expected: everything passes. The new tests cover:
 | hysteresis | a run is kept only if it reaches the onset threshold; equal thresholds act as one; run-length equals labelling |
 | smoothing | width 0 is the identity; a lone spike shorter than half the width is removed |
 | setting validation | continuation above onset, or negative durations, are rejected |
-| grid | 2,820 settings, fixed order, contains `PROVISIONAL`, rebuilt identically from its definition |
+| grid | 12,720 settings, fixed order, contains `PROVISIONAL`, rebuilt identically from its definition |
 | score table | event F1 is 0 when nothing is predicted; counts sum over recordings |
 | nesting | a fold's choice is unchanged when the evaluation animal's rows are altered |
 | tie-break | the lowest index wins, and the tie count is recorded |
@@ -67,13 +67,16 @@ caffeinate -s uv run python experiments/catboost_stage2.py
 ```
 
 Expected:
-- About 1 h (SC-003).
+- About 3 h when every score table is built (SC-003: under 4 h). When the score tables of
+  an earlier run of the same grid exist, they are reused and checked, and the run takes
+  a few minutes (research R4b).
 - The provisional check passes for all five candidates (SC-002).
 - Five candidate runs and one summary run, with the run IDs printed.
-- The selection, the top-3 outcome, the 2 × 2 table and the verdict. Every comparison
+- The selection, the top-3 outcome, the 2 × 2 table and the two effects. Every comparison
   carries a p-value (SC-005); those with p ≥ 0.05 are labelled inside the noise.
 - Each candidate shows its headlines under the provisional and the nested settings
-  (SC-006). Edge flags are listed (SC-007).
+  (SC-006). Edge flags and bound flags are listed (SC-007); every chosen setting bridges
+  at most 2 s (FR-004b).
 - Exactly one chosen pipeline and frozen setting (SC-008).
 
 Rerunning prints the existing summary and recomputes nothing.
@@ -82,7 +85,8 @@ Rerunning prints the existing summary and recomputes nothing.
 
 The nesting test in step 2 covers the logic. On the real run, reload one candidate's
 `score_table.parquet` and `fold_choices.parquet`. Then, for every fold, recompute the
-choice from the training animals' rows only, and confirm it matches the logged one.
+choice from the training animals' rows only, among the settings within the bridge cap,
+and confirm it matches the logged one.
 
 ## 6. Reproducibility (SC-004)
 

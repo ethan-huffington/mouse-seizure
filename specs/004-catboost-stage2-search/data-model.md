@@ -29,7 +29,7 @@ Defined in `config.STAGE2` (research R4). Built by `stage2.setting_grid()`.
 
 | field | type | notes |
 |---|---|---|
-| `setting_id` | int | 0…2819, the position in the grid |
+| `setting_id` | int | 0…12719, the position in the grid |
 | the five `PostProcessing` fields | float | |
 
 - **Order**: `itertools.product` over onset, drop, smoothing, merge gap and minimum
@@ -39,7 +39,7 @@ Defined in `config.STAGE2` (research R4). Built by `stage2.setting_grid()`.
   floor, the order and the size. It is logged as `setting_grid.json`, and its SHA-256
   (`grid_hash`) is logged with every run. Rebuilding the grid from the definition must
   give identical rows.
-- **Invariants**: exactly 2,820 rows, and `PROVISIONAL` is one of them.
+- **Invariants**: exactly 12,720 rows (research R4a), and `PROVISIONAL` is one of them.
 
 ## Candidate
 
@@ -61,7 +61,7 @@ Defined in `config.STAGE2` (research R4). Built by `stage2.setting_grid()`.
 
 ## Score table
 
-One per candidate. One row per (setting, animal): 22,560 rows.
+One per candidate. One row per (setting, animal): 101,760 rows.
 
 | column | type | notes |
 |---|---|---|
@@ -88,10 +88,12 @@ One per (candidate, evaluation animal): 8 per candidate.
 | `setting_id` and the five setting fields | | the chosen setting |
 | `inner_mean_event_f1` | float | its mean over the 7 training animals |
 | `n_tied` | int | settings sharing that maximum (≥ 1) |
-| `edge_flags` | str | comma-joined parameters at an outer edge (research R7), or empty |
+| `edge_flags` | str | comma-joined parameters at an outer edge (research R7) and not bound, or empty |
+| `bound_flags` | str | comma-joined parameters held at their largest value by the bridge cap (research R4b), or empty |
 
 **Rule** (SC-001): the choice is computed from score-table rows whose `animal_id` is in
-`training_animals` only.
+`training_animals` only. **Rule** (FR-004b): only settings with
+`max(merge_gap_s, smooth_s / 2) ≤ bridge_cap_s` compete.
 
 ## Nested result
 
@@ -110,7 +112,8 @@ One per candidate: the same choice over all 8 animals.
 
 Fields: `setting_id`, the five setting fields, `mean_event_f1`, `mean_event_sensitivity`
 and `mean_false_alarms_per_hour` over the 8 animals (labelled a selected maximum),
-`n_tied`, `edge_flags`.
+`n_tied`, `edge_flags`, `bound_flags`. Chosen among the same selectable settings as the
+fold choices.
 
 ## Comparison
 
@@ -119,7 +122,7 @@ One row per paired test.
 | field | type | notes |
 |---|---|---|
 | `comparison` | str | `postprocessing:<candidate>`, `model:provisional`, `model:nested`, `class_weights`, `selection:<candidate>` |
-| `metric` | str | `event_sensitivity`, `false_alarms_per_hour`, `event_f1` |
+| `metric` | str | `event_sensitivity`, `false_alarms_per_hour`, `event_f1`, `burden_error_eph`, `abs_burden_error_eph` (12 comparisons × 5 metrics = 60 rows) |
 | `a`, `b` | str | what is compared, for example `c26/nested` and `c26/provisional` |
 | `mean_a`, `mean_b`, `mean_diff` | float | `mean_diff = mean_a − mean_b` |
 | `n_nonzero` | int | animals with a non-zero difference (0–8) |
@@ -137,7 +140,6 @@ One row per paired test.
 | `frozen_setting` | PostProcessing | the chosen candidate's frozen setting |
 | `outcome` | str | `orders_agree`, `orders_differ_within_noise` or `orders_differ_clearly` (research R9) |
 | `untuned_qualifies` | bool | reported separately |
-| `verdict` | str | FR-016: `postprocessing`, `model` or `cannot_separate` (research R10) |
 
 ## Two-by-two table
 

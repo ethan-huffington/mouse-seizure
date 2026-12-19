@@ -149,7 +149,10 @@ def log_cv(
                     }
                     metrics.update(result.fold_metrics.get(animal, {}))
                     mlflow.log_metrics(_finite_metrics(metrics))
-                    _log_table(result.traces[animal], "trace.parquet", child_dir)
+                    if (
+                        animal in result.traces
+                    ):  # stage 2 keeps traces in the source run
+                        _log_table(result.traces[animal], "trace.parquet", child_dir)
                     _log_table(result.events[animal], "events.parquet", child_dir)
                     for name, table in result.fold_artifacts.get(animal, {}).items():
                         _log_table(table, f"{name}.parquet", child_dir)
@@ -314,3 +317,98 @@ def log_search_summary(study, run_id: str) -> None:
         )
         client.log_artifact(run_id, str(tmp / "configurations.parquet"))
         client.log_artifact(run_id, str(tmp / "search_space.json"))
+
+
+# --- stage-2 search records (004 research R12) ---------------------------------------
+
+STAGE2_FEATURE = "004-catboost-stage2-search"
+
+
+def log_stage2_summary(
+    selection: dict,
+    comparisons: pl.DataFrame,
+    two_by_two: pl.DataFrame,
+    rankings: pl.DataFrame,
+    settings: dict,
+) -> str:
+    """The summary run (``run_kind = stage2_summary``) of a completed stage-2 search.
+
+    Call ``open_experiment(config.STAGE2.experiment)`` first. ``settings`` holds the rule,
+    alpha, reference, grid hash, bridge cap, selection hash and the ``candidate.<name>`` /
+    ``stage2.<name>`` run IDs.
+    """
+    means = selection["chosen_means"]
+    metrics = {
+        "chosen_mean_nested_event_f1": means["event_f1"],
+        "chosen_event_sensitivity_mean": means["event_sensitivity"],
+        "chosen_false_alarms_per_hour_mean": means["false_alarms_per_hour"],
+        "chosen_burden_error_eph_mean": means["burden_error_eph"],
+        "chosen_abs_burden_error_eph_mean": means["abs_burden_error_eph"],
+        "untuned_qualifies": int(selection["untuned_qualifies"]),
+        "n_comparisons": comparisons.height,
+    }
+    stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
+    with tempfile.TemporaryDirectory() as tmpdir:
+        tmp = Path(tmpdir)
+        with mlflow.start_run(run_name=f"stage2-summary-{stamp}") as run:
+            mlflow.set_tags(
+                {
+                    **code_version(),
+                    "feature": STAGE2_FEATURE,
+                    "run_kind": "stage2_summary",
+                    "chosen_candidate": selection["chosen"],
+                    "chosen_run_id": selection.get("chosen_run_id", ""),
+                    "outcome": selection.get("outcome", ""),
+                }
+            )
+            mlflow.log_params(settings)
+            mlflow.log_metrics(_finite_metrics(metrics))
+            _log_json(selection, "selection.json", tmp)
+            _log_table(comparisons, "comparisons.parquet", tmp)
+            _log_table(two_by_two, "two_by_two.parquet", tmp)
+            _log_table(rankings, "rankings.parquet", tmp)
+        return run.info.run_id
+
+
+def find_stage2_summary(selection_hash: str, run_ids: dict[str, str]) -> str | None:
+    """The latest summary run with this grid and bridge cap (``selection_hash``) and
+    exactly these candidate source runs."""
+    exp = mlflow.get_experiment_by_name(config.STAGE2.experiment)
+    if exp is None:
+        return None
+    runs = MlflowClient().search_runs(
+        [exp.experiment_id],
+        filter_string=(
+            "tags.run_kind = 'stage2_summary' and "
+            f"params.selection_hash = '{selection_hash}'"
+        ),
+        order_by=["attributes.start_time DESC"],
+    )
+    for run in runs:
+        logged = {
+            k.removeprefix("candidate."): v
+            for k, v in run.data.params.items()
+            if k.startswith("candidate.")
+        }
+        if logged == dict(run_ids):
+            return run.info.run_id
+    return None
+
+
+def find_stage2_score_table(source_run_id: str, grid_hash: str) -> str | None:
+    """The earliest finished candidate stage-2 run whose score table covers this grid
+    for this source run. A score table depends only on the traces and the grid, so any
+    such run's table can be reused; superseded runs count."""
+    exp = mlflow.get_experiment_by_name(config.STAGE2.experiment)
+    if exp is None:
+        return None
+    runs = MlflowClient().search_runs(
+        [exp.experiment_id],
+        filter_string=(
+            "tags.stage = '2' and attributes.status = 'FINISHED' and "
+            f"tags.source_run_id = '{source_run_id}' and "
+            f"params.grid_hash = '{grid_hash}'"
+        ),
+        order_by=["attributes.start_time ASC"],
+    )
+    return runs[0].info.run_id if runs else None

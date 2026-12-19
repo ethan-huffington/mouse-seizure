@@ -76,11 +76,11 @@
         <div class="map-phase"><span class="n">2</span><b>Stage 1: tune the model</b>
           <span class="who">4 grouped folds: train on 6, score 2</span><span class="state done">003 · done</span></div>
         <div class="map-phase"><span class="n">3</span><b>Stage 2: tune post-processing</b>
-          <span class="who">each fold's 7 training animals</span><span class="state now">004 · next</span></div>
+          <span class="who">each fold's 7 training animals</span><span class="state done">004 · done</span></div>
         <div class="map-phase focus"><span class="n">4</span><b>Choose the pipeline</b>
-          <span class="who">the 8 evaluation animals' nested results</span><span class="state now">004 · rule fixed</span></div>
+          <span class="who">the 8 evaluation animals' nested results</span><span class="state done">004 · done</span></div>
         <div class="map-phase"><span class="n">5</span><b>Report development results</b>
-          <span class="who">8-fold LOAO, each animal held out once</span><span class="state now">004</span></div>
+          <span class="who">8-fold LOAO, each animal held out once</span><span class="state done">004 · done</span></div>
         <div class="map-phase"><span class="n">6</span><b>Final evaluation</b>
           <span class="who">the 10 test-split animals, once</span><span class="state next">later</span></div>
 
@@ -250,10 +250,20 @@
       configuration 26, says whether class weighting helps at event level once each model
       has its own threshold. Both comparisons carry a paired p-value.
     </p>
+    <p>
+      <b>Outcome (2026-12-19).</b> No candidate qualified, so configuration 26 goes forward
+      with its frozen setting: nested event F1 0.858, against 0.857&ndash;0.860 for the
+      others (closest p = 0.55). Configuration 21 against configuration 26 was inside the
+      noise on event F1 (p = 0.74). A fold may only choose settings that bridge gaps of at
+      most 2 s, because event F1 as scored rewards merging separate seizures; the
+      seizure-count error, signed and absolute, is reported beside the headlines for that
+      reason. Details and run IDs:
+      <a href="search-strategy.html">the search strategy page</a>.
+    </p>
   </section>
 
   <footer>
-    <span>Status: features 001&ndash;003 done; feature 004 specified, not yet run.</span>
+    <span>Status: features 001&ndash;004 done; the test split (phase 6) is still unused.</span>
     <span>See also <a href="search-strategy.html">why the model and the threshold are tuned
       separately</a>. Project rules: constitution Principles II, III, V and VIII.</span>
   </footer>

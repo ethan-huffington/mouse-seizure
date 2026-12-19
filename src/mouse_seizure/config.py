@@ -230,3 +230,93 @@ def stage1_settings() -> dict:
         "catboost": dict(CATBOOST),
         "features_version": FEATURES_VERSION,
     }
+
+
+# --- 004: CatBoost stage-2 search ---------------------------------------------------
+
+
+@dataclass(frozen=True)
+class Stage2Params:
+    """The stage-2 search over post-processing settings (004 research R4, R8, R9).
+
+    The grid is the same for every candidate and fold and never adapts to scores (FR-007).
+    Thresholds are denser above 0.8 because the tuned models' seizure windows sit near
+    0.94. Widened on 2026-12-18 (FR-004a, research R4a) after the first run's choices sat
+    at the edges of the onset, smoothing, merge-gap and minimum-duration ranges.
+    """
+
+    experiment: str = "catboost-stage2"
+    onsets: tuple[float, ...] = (
+        0.10,
+        0.15,
+        0.20,
+        0.25,
+        0.30,
+        0.40,
+        0.50,
+        0.60,
+        0.70,
+        0.80,
+        0.85,
+        0.90,
+        0.93,
+        0.95,
+        0.97,
+        0.99,
+    )
+    drops: tuple[float, ...] = (0.0, 0.1, 0.2, 0.3)
+    """Onset minus continuation threshold; 0 is a single threshold."""
+    min_continuation: float = 0.10
+    """(onset, drop) pairs whose continuation falls below this are skipped."""
+    smooth_s: tuple[float, ...] = (0.0, 1.0, 2.0, 3.0, 4.0)
+    merge_gap_s: tuple[float, ...] = (0.5, 1.0, 2.0, 3.0, 4.0, 6.0)
+    """Not below 0.5 s: the scorer already treats closer events as one."""
+    min_duration_s: tuple[float, ...] = (0.5, 1.0, 1.5, 2.0, 3.0, 4.0, 5.0, 6.0)
+    bridge_cap_s: float = 2.0
+    """Longest gap a selectable setting may bridge (FR-004b, research R4b). A setting
+    bridges ``max(merge_gap_s, smooth_s / 2)``: the merge gap joins events directly, and a
+    median filter of width w fills dips shorter than w / 2. Every setting is scored; one
+    that bridges more is never chosen, because the scorer credits one detection spanning
+    several annotated events with all of them, so event F1 rewards merging that
+    undercounts seizures. 4.2% of annotated inter-event gaps are shorter than 2 s."""
+    alpha: float = 0.05
+    """Significance level of the selection rule and of "inside the noise" (FR-013)."""
+    reference: str = "c26"
+    """The candidate every other is tested against (owner's decision, 2026-12-18)."""
+
+    def as_dict(self) -> dict:
+        return asdict(self)
+
+
+STAGE2 = Stage2Params()
+
+
+@dataclass(frozen=True)
+class Candidate:
+    """A model whose out-of-fold traces enter stage 2 (004 data-model "Candidate")."""
+
+    name: str
+    run_id: str
+    """Its 8-fold LOAO parent run, which holds the traces."""
+    configuration: int | None
+    """Stage-1 configuration number; None for feature 002's untuned run."""
+    search_auprc: float
+    """Stage-1 search score (the untuned model's is the defaults configuration's)."""
+    auprc_rank: int | None
+    """Rank among the 25 completed stage-1 configurations."""
+    class_weights: str
+
+
+CANDIDATES: tuple[Candidate, ...] = (
+    Candidate("c26", "5620feb8bdf040a9bf4deaf5ef61b02a", 26, 0.7611, 1, "SqrtBalanced"),
+    Candidate("c25", "13c71b626be541b8957c24ae188f0be3", 25, 0.7610, 2, "SqrtBalanced"),
+    Candidate("c27", "31821f0a76774303a8ec052ea1d23613", 27, 0.7610, 3, "SqrtBalanced"),
+    Candidate("c21", "319b16db92054f5e8a98788eef7808ca", 21, 0.7584, 16, "None"),
+    Candidate(
+        "untuned", "b2ed33ac18634e498775ec43d2f7f880", None, 0.7487, None, "None"
+    ),
+)
+"""The five stage-2 candidates (owner's decisions, 2026-12-18): 003's top 3 by AUPRC,
+configuration 21 (the best unweighted one, added for its class weighting, FR-001a) and
+feature 002's untuned run (to measure what tuning got us). Order: tuned candidates by
+AUPRC, then untuned."""

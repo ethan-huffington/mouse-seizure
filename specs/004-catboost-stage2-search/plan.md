@@ -16,16 +16,20 @@ CatBoost candidates. It then chooses one pipeline by a rule fixed in advance.
   smoothing, hysteresis with run-length logic, then the existing merge and minimum
   duration. Its default is the provisional setting and reproduces feature 001's output
   exactly (R1–R3).
-- **Grid.** 2,820 settings, fixed before any result: 12 onset thresholds up to 0.99, 4
-  continuation drops, 3 smoothing widths, 4 merge gaps and 5 minimum durations (R4).
+- **Grid.** 12,720 settings: 16 onset thresholds from 0.10 to 0.99, 4 continuation
+  drops, 5 smoothing widths, 6 merge gaps and 8 minimum durations (R4). Widened on
+  2026-12-18 from the first grid of 2,820 settings, whose edges every fold hit (R4a).
 - **Scoring.** Each setting is scored once per animal on each candidate's traces, giving
   a score table. Nested selection reuses the table for every fold, with the lowest-index
-  tie-break. That takes about 11 min per candidate and about 1 h in total (R5–R7).
+  tie-break. That takes about 3 h in total (R5–R7). A fold may choose only settings that
+  bridge gaps of at most 2 s (R4b, amended 2026-12-19); the score tables are unchanged
+  and reused.
 - **Choice and comparisons.**
   - Configuration 26 goes forward unless another candidate is better with paired
     signed-rank p < 0.05.
   - The comparisons cover the post-processing effect, the model effect, class weighting
-    and the 2 × 2 table, each with its p-value (R8–R10).
+    and the 2 × 2 table, each with its p-value, on the headlines, event F1 and the
+    seizure-count error (R8–R10, R4b).
 - **Tracking and page.**
   - A new MLflow experiment, `catboost-stage2`: one `log_cv`-layout run per candidate,
     without traces, plus one summary run (R12).
@@ -63,8 +67,8 @@ skeleton and 002 regression runs must still pass unchanged.
 **Project Type**: The `src/mouse_seizure/` library, driven by scripts in `experiments/`.
 
 **Performance Goals**:
-- 0.24 s per setting across 40 recordings, so about 11 min per candidate and about 1 h
-  for the search (SC-003: under 2 h).
+- 0.24 s per setting across 40 recordings: the first grid took 42 min, the widened grid
+  about 3 h (SC-003: under 4 h).
 - Configuration 21's final run takes about 35 min.
 
 **Constraints**:
@@ -76,7 +80,7 @@ skeleton and 002 regression runs must still pass unchanged.
 - Memory: one candidate's traces at a time (about 7 M rows), plus grid and smoothed
   traces (about 35 M floats × 3).
 
-**Scale/Scope**: 5 candidates × 2,820 settings × 40 recordings. Score tables of 22,560
+**Scale/Scope**: 5 candidates × 12,720 settings × 40 recordings. Score tables of 101,760
 rows per candidate. 5 candidate runs × 8 children, plus 1 summary run.
 
 ## Constitution Check

@@ -31,8 +31,15 @@ for data segments.
 - **Grid**: the 10 Hz time grid used for event formation and scoring. Window
   probabilities are averaged onto it, and masks are compared on it. It matches
   timescoring's internal event resolution.
-- **Event formation**: the fixed rules that turn a trace into predicted events: threshold,
-  merge gap and minimum duration.
+- **Event formation**: the rules that turn a trace into predicted events: smoothing,
+  hysteresis thresholds, merge gap and minimum duration, as set by a post-processing
+  setting. Before stage 2 every model used the provisional setting.
+- **Post-processing setting**: one choice of onset threshold, continuation threshold,
+  smoothing, merge gap and minimum duration. The *provisional setting* is feature 001's:
+  one 0.5 threshold, no smoothing, 0.5 s merge gap, 1 s minimum duration.
+- **Hysteresis**: event formation with two thresholds. A run of grid bins at or above the
+  *continuation threshold* becomes an event only if it reaches the *onset threshold*
+  somewhere. Equal thresholds mean a single threshold.
 - **Candidate feature**: one of the 29 per-window numbers the feature model may use, listed
   in `features.REGISTRY`. Each has a *family*: morphology, rhythmicity, spectral, wavelet
   or complexity.
@@ -84,6 +91,23 @@ for data segments.
 - **Selected maximum**: a LOAO result for settings that were chosen on the same 8 animals.
   It is optimistic by construction and is always labelled as such. Only the test split
   gives an unselected number.
+- **Candidate**: a model whose out-of-fold traces enter stage 2. Feature 004 has five:
+  configurations 26, 25, 27 and 21, and the untuned model from feature 002.
+- **Nested selection**: stage 2's way of choosing a post-processing setting inside LOAO.
+  For each fold, the setting is chosen on the 7 training animals' scores and applied to
+  the evaluation animal, so no animal's number was tuned on that animal.
+- **Frozen setting**: the post-processing setting chosen over all 8 training animals. It
+  is the one carried to the test split; its development score is a selected maximum.
+- **Chosen pipeline**: the candidate and its frozen setting that go forward from stage 2,
+  picked by the rule fixed before the results (004 FR-013).
+- **Bridging**: joining two detections across a gap. A setting bridges the larger of its
+  merge gap and half its smoothing width (a median filter of width w fills dips shorter
+  than w/2).
+- **Bridge cap**: the longest gap a chosen setting may bridge, 2 s (004 FR-004b). Every
+  setting is scored, but only those within the cap may be chosen, because the scorer
+  credits one detection spanning several annotated events with all of them.
+- **Bound** (of a chosen parameter): held at the largest value the bridge cap allows.
+  Reported separately from a grid edge, which is the end of the searched range.
 
 ## Metrics
 
@@ -93,8 +117,10 @@ for data segments.
   metric.
 - **False alarms per hour**: predicted events that match no annotated event, per hour of
   recording. Headline metric.
-- **Burden**: seizure events per hour for one animal. *Burden error* is predicted burden
-  minus annotated burden.
+- **Burden**: seizure events per hour for one animal. *Burden error* (the seizure-count
+  error) is predicted burden minus annotated burden. Averaged over animals, the signed
+  error measures bias, and errors of opposite sign cancel; the absolute error measures
+  each animal's accuracy.
 - **AUPRC**: area under the precision–recall curve of window probabilities. The stage-1
   search score; otherwise a diagnostic, never a headline metric.
 - **Cohen's κ**: sample-level agreement with the single annotator. There is no

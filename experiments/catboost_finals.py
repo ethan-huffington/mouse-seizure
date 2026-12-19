@@ -5,10 +5,16 @@ feature 002's run record, with the tuned CatBoost settings. Its numbers are a se
 maximum: the settings were chosen on these same 8 animals (spec FR-014). Choosing among
 the three is left to the stage-2 search (FR-015a).
 
-Exit codes: 0 = done; 1 = the search budget is not spent, nothing completed, or the
-search cannot be opened.
+``--configuration N`` (repeatable; 004 FR-001a) runs exactly the named configurations
+instead of the top 3, through the same code path, recording their true AUPRC rank and
+``role = added``. Run it before any change under ``src/``: afterwards the stage-1
+fingerprint no longer matches and the search refuses to open.
+
+Exit codes: 0 = done; 1 = the search budget is not spent, nothing completed, the search
+cannot be opened, or a named configuration is not complete.
 """
 
+import argparse
 import sys
 import time
 
@@ -31,6 +37,10 @@ from mouse_seizure import (
 BASELINE_RUN = "b2ed33ac18634e498775ec43d2f7f880"
 """Feature 002's untuned run, for the comparison table."""
 COMPARED = ("auprc", "event_sensitivity", "false_alarms_per_hour")
+ADDED_BY = "004-catboost-stage2-search"
+ADDED_REASON = (
+    "best unweighted configuration; added for its class weighting (004 FR-001a)"
+)
 
 
 def existing_final(configuration: int, fingerprint: str) -> str | None:
@@ -55,7 +65,20 @@ def summary_means(run_id: str) -> dict[str, float]:
     return {k: m.get(f"{k}_mean", float("nan")) for k in COMPARED}
 
 
-def main() -> int:
+def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument(
+        "--configuration",
+        type=int,
+        action="append",
+        metavar="N",
+        help="run this configuration instead of the top 3 (repeatable)",
+    )
+    return parser.parse_args(argv)
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = parse_args(argv)
     optuna.logging.set_verbosity(optuna.logging.WARNING)
     t0 = time.perf_counter()
     manifest = prepare.prepare_all()
@@ -78,12 +101,24 @@ def main() -> int:
     fingerprint = study.user_attrs["fingerprint"]
     search_run = study.user_attrs.get("mlflow_run_id", "")
     tracking.open_experiment(config.STAGE1.experiment)
-    chosen = search.top(study, config.STAGE1.n_final)
-    if len(chosen) < config.STAGE1.n_final:
-        print(f"only {len(chosen)} configurations completed; running all of them")
+    ranked = search.top(study, len(study.trials))
+    rank_of = {t.number: i for i, t in enumerate(ranked, 1)}
+    if args.configuration:
+        by_number = {t.number: t for t in study.get_trials()}
+        for n in args.configuration:
+            if n not in rank_of:
+                state = search.status(by_number[n]) if n in by_number else "absent"
+                print(f"refused: configuration {n} is not complete ({state})")
+                return 1
+        chosen = [by_number[n] for n in dict.fromkeys(args.configuration)]
+    else:
+        chosen = ranked[: config.STAGE1.n_final]
+        if len(chosen) < config.STAGE1.n_final:
+            print(f"only {len(chosen)} configurations completed; running all of them")
 
     finals: list[tuple[int, int, float, str]] = []
-    for rank, trial in enumerate(chosen, 1):
+    for trial in chosen:
+        rank = rank_of[trial.number]
         print(
             f"\n=== rank {rank}: configuration {trial.number} (search score {trial.value:.4f})"
         )
@@ -116,6 +151,10 @@ def main() -> int:
                 "role": trial.user_attrs.get("role", "search"),
             }
         )
+        tags = {"search_run_id": search_run, "selected_maximum": "true"}
+        if args.configuration:
+            settings.update({"role": "added", "added_reason": ADDED_REASON})
+            tags["added_by"] = ADDED_BY
         artifacts, metrics = catboost_report.log_extras(result, stability)
         run_id = tracking.log_cv(
             result,
@@ -123,7 +162,7 @@ def main() -> int:
             feature=tracking.SEARCH_FEATURE,
             extra_artifacts=artifacts,
             extra_metrics=metrics,
-            tags={"search_run_id": search_run, "selected_maximum": "true"},
+            tags=tags,
         )
         print(f"parent run {run_id}  ({(time.perf_counter() - t1) / 60:.1f} min)")
         finals.append((rank, trial.number, trial.value, run_id))
