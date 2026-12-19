@@ -216,3 +216,36 @@ def test_tuned_final_run_on_synthetic_animals(tmp_dirs, write_mat, monkeypatch) 
             again.traces[animal]["probability"].to_numpy(),
             result.traces[animal]["probability"].to_numpy(),
         )
+
+
+def test_run_passes_row_width_to_event_formation(tmp_dirs, write_mat) -> None:
+    # 0.1 s rows with window_s = 0.1: events follow the predicted bins exactly.
+    for k, i in enumerate((1, 2, 3, 4, 5, 6, 8, 9)):
+        x, m = synthetic_recording(60, 1000, [(20.0, 26.0)], seed=k)
+        write_mat(tmp_dirs["RAW_DIR"] / f"Day1_M{i}.mat", x, m, 1000.0)
+    prepare.prepare_all()
+    recs = prepare.load_recordings("train")
+    tables = {
+        r.recording_id: pl.DataFrame(
+            {
+                "recording_id": r.recording_id,
+                "animal_id": r.animal_id,
+                "start_s": np.arange(600) * 0.1,
+                "label": np.zeros(600, dtype=np.int8),
+            }
+        )
+        for r in recs
+    }
+
+    def fit(fold, training_tables):
+        def predict(table):
+            p = np.zeros(table.height)
+            p[100:117] = 0.9
+            return p
+
+        return loao.FoldFit(predict=predict)
+
+    result = loao.run(recs, tables, fit, window_s=0.1)
+    ev = result.events["train_M1"]
+    assert ev["onset_s"].to_list() == pytest.approx([10.0])
+    assert ev["offset_s"].to_list() == pytest.approx([11.7])

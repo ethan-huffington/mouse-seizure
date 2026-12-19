@@ -5,6 +5,7 @@ was measured against the annotations. See specs/001-e2e-skeleton/research.md.
 """
 
 from dataclasses import asdict, dataclass
+from itertools import pairwise
 from pathlib import Path
 
 
@@ -320,3 +321,91 @@ CANDIDATES: tuple[Candidate, ...] = (
 configuration 21 (the best unweighted one, added for its class weighting, FR-001a) and
 feature 002's untuned run (to measure what tuning got us). Order: tuned candidates by
 AUPRC, then untuned."""
+
+
+# --- 005: U-Net LOAO baseline -------------------------------------------------------
+
+UNET_EXPERIMENT = "unet-loao"
+"""MLflow experiment for U-Net LOAO runs and their comparisons."""
+TRACE_BIN_S = 0.1
+"""Width of one U-Net trace row, s: one event-grid bin (``1 / TRACE_FS``)."""
+TRACE_BIN_N = round(TARGET_FS * TRACE_BIN_S)
+"""Samples per U-Net trace row (40)."""
+
+
+@dataclass(frozen=True)
+class UNetParams:
+    """The U-Net and its training (005 data-model "UNetParams").
+
+    The defaults are v1's recipe, fixed before any v2 run (005 FR-002); the U-Net's
+    stage-1 search will vary them.
+    """
+
+    widths: tuple[int, ...] = (16, 32, 64, 128)
+    """Encoder channel widths, one per level; the bottleneck is twice the last."""
+    kernel: int = 9
+    """Convolution kernel, samples."""
+    segment_s: float = 20.0
+    """Training segment length, s."""
+    positive_fraction: float = 0.5
+    """Share of segments drawn to contain an annotated event."""
+    batch_size: int = 16
+    steps: int = 2500
+    """Training steps per fold. No early stopping (005 FR-003)."""
+    max_lr: float = 2e-3
+    """Peak of the one-cycle learning-rate schedule."""
+    weight_decay: float = 1e-4
+    """AdamW weight decay."""
+    bce_weight: float = 0.5
+    """Loss = bce_weight × cross-entropy + (1 − bce_weight) × soft Dice."""
+    dice_smooth: float = 1.0
+    piece_n: int = 8192
+    """Prediction piece, samples (005 research R3)."""
+    margin_n: int = 1024
+    """Samples discarded at each side of a prediction piece."""
+    predict_batch: int = 32
+    """Pieces per forward pass at prediction."""
+    log_every: int = 25
+    """Steps between training-record rows."""
+
+    def __post_init__(self) -> None:
+        w = self.widths
+        if not w or any(b <= a for a, b in pairwise(w)) or w[0] < 1:
+            raise ValueError(f"widths must be positive and increasing, got {w}")
+        if self.kernel < 1 or self.kernel % 2 == 0:
+            raise ValueError(f"kernel must be odd, got {self.kernel}")
+        if not 0 <= self.positive_fraction <= 1:
+            raise ValueError(
+                f"positive_fraction must be in [0, 1], got {self.positive_fraction}"
+            )
+        if not 0 < self.bce_weight <= 1:
+            raise ValueError(f"bce_weight must be in (0, 1], got {self.bce_weight}")
+        unit = 2 ** len(w)
+        if self.piece_n % unit:
+            raise ValueError(f"piece_n must be divisible by {unit}, got {self.piece_n}")
+        if not 0 <= 2 * self.margin_n < self.piece_n or self.margin_n % unit:
+            raise ValueError(
+                f"margin_n must be a multiple of {unit} with 0 <= 2 × margin_n < "
+                f"piece_n, got {self.margin_n}"
+            )
+        if self.segment_n % unit:
+            raise ValueError(
+                f"segment samples ({self.segment_n}) must be divisible by {unit}"
+            )
+        for name in ("batch_size", "steps", "predict_batch", "log_every"):
+            if getattr(self, name) < 1:
+                raise ValueError(f"{name} must be >= 1, got {getattr(self, name)}")
+
+    @property
+    def segment_n(self) -> int:
+        return round(self.segment_s * TARGET_FS)
+
+    def as_dict(self) -> dict[str, str | int | float]:
+        """Logged parameters, tuples joined as strings."""
+        return {
+            k: ",".join(map(str, v)) if isinstance(v, tuple) else v
+            for k, v in asdict(self).items()
+        }
+
+
+UNET = UNetParams()

@@ -186,6 +186,55 @@ def load_traces(parent_run_id: str) -> pl.DataFrame:
     return pl.concat(parts).sort("recording_id", "start_s")
 
 
+def load_per_animal(run_id: str) -> pl.DataFrame:
+    """A cross-validation parent run's ``per_animal_metrics.parquet``."""
+    with tempfile.TemporaryDirectory() as tmpdir:
+        path = mlflow.artifacts.download_artifacts(
+            run_id=run_id, artifact_path="per_animal_metrics.parquet", dst_path=tmpdir
+        )
+        return pl.read_parquet(path)
+
+
+def find_cv_run(experiment: str, settings_hash: str) -> str | None:
+    """The earliest finished parent run in ``experiment`` with these settings (005).
+
+    Call ``open_experiment`` first. Used to skip a rerun of identical settings.
+    """
+    exp = mlflow.get_experiment_by_name(experiment)
+    if exp is None:
+        return None
+    runs = MlflowClient().search_runs(
+        [exp.experiment_id],
+        filter_string=(
+            "tags.run_kind = 'cv_parent' and attributes.status = 'FINISHED' "
+            f"and params.settings_hash = '{settings_hash}'"
+        ),
+        order_by=["attributes.start_time ASC"],
+        max_results=1,
+    )
+    return runs[0].info.run_id if runs else None
+
+
+def log_table_run(
+    run_name: str,
+    tables: dict[str, pl.DataFrame],
+    *,
+    params: dict,
+    metrics: dict[str, float],
+    tags: dict[str, str],
+) -> str:
+    """One run in the open experiment holding tables as Parquet artifacts (005)."""
+    with tempfile.TemporaryDirectory() as tmpdir:
+        tmp = Path(tmpdir)
+        with mlflow.start_run(run_name=run_name) as run:
+            mlflow.set_tags({**code_version(), **tags})
+            mlflow.log_params(params)
+            mlflow.log_metrics(_finite_metrics(metrics))
+            for name, table in tables.items():
+                _log_table(table, f"{name}.parquet", tmp)
+        return run.info.run_id
+
+
 # --- stage-1 search records (003 research R9) ----------------------------------------
 
 SEARCH_FEATURE = "003-catboost-stage1-search"

@@ -26,11 +26,16 @@ for data segments.
 - **Window**: a 2 s slice of the signal. A new window starts every 0.5 s. Its *label* is 1
   when more than half its samples are seizure.
 - **Descriptor**: one number computed from a window, used as a classifier input.
-- **Trace**: one recording's window probabilities in time order. This is the classifier's
-  output and the input to event formation.
-- **Grid**: the 10 Hz time grid used for event formation and scoring. Window
-  probabilities are averaged onto it, and masks are compared on it. It matches
-  timescoring's internal event resolution.
+- **Trace**: one recording's model output in time order, one row per window (feature
+  models) or per trace bin (U-Net), each with its probability and label. The input to
+  event formation. The parent run's `trace_window_s` gives the width of a row (2 s when
+  absent).
+- **Grid**: the 10 Hz time grid used for event formation and scoring. Trace probabilities
+  are averaged onto it, and masks are compared on it. It matches timescoring's internal
+  event resolution.
+- **Trace bin**: one 0.1 s grid bin (40 samples) of a U-Net trace. Its probability is the
+  mean of its samples' probabilities; its label is 1 when more than half its samples are
+  seizure. A recording's partial last bin averages the samples it has.
 - **Event formation**: the rules that turn a trace into predicted events: smoothing,
   hysteresis thresholds, merge gap and minimum duration, as set by a post-processing
   setting. Before stage 2 every model used the provisional setting.
@@ -56,6 +61,21 @@ for data segments.
 - **Selection stability**: the number of folds (0–8) in which each candidate was selected.
 - **Out-of-fold trace set**: every training recording's trace, each from the fold that held
   out its animal. Reloaded from MLflow with `tracking.load_traces(parent_run_id)`.
+- **U-Net**: the dense model (feature 005): a 1-D residual encoder–decoder that reads the
+  signal directly and outputs one seizure probability per sample. No windows, no features.
+- **Receptive field**: the stretch of signal that can influence one output sample of the
+  U-Net, about 2.5 s wide for the default model. Prediction pieces overlap by more than
+  half of it, so piece boundaries do not change the output.
+- **Training segment**: a 20 s stretch of one training recording, drawn at random for one
+  U-Net training batch.
+- **Seizure draw**: drawing a training segment so that it contains an annotated event,
+  with probability 0.5 per segment. The U-Net's only rebalancing of the rare positive
+  class; recordings themselves are unchanged.
+- **Training step**: one optimiser update on one batch of 16 training segments. The U-Net
+  trains for a fixed number of steps (2,500) per fold, with no early stopping.
+- **Seed spread**: the per-animal differences between two otherwise identical U-Net runs
+  that differ only in seed. It measures training noise, against which model differences
+  are read.
 - **Baseline**: the untuned logistic regression in feature 001. It is scaffolding that
   proves the pipeline connects. It is not one of the compared models (CatBoost and U-Net).
 

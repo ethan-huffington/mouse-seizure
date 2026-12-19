@@ -553,3 +553,33 @@ def test_stage2_summary_run_and_lookup(store) -> None:
     assert tracking.find_stage2_summary("h2", run_ids) is None
     assert tracking.find_stage2_summary("h1", {**run_ids, "c26": "other"}) is None
     assert tracking.find_stage2_summary("h1", {"c26": "r26"}) is None
+
+
+def test_load_per_animal_and_find_cv_run(store) -> None:
+    result = _result()
+    assert tracking.find_cv_run(EXPERIMENT, "abc") is None
+    assert tracking.find_cv_run("no-such-experiment", "abc") is None
+    first = tracking.log_cv(result, {"settings_hash": "abc"}, feature="005")
+    tracking.log_cv(result, {"settings_hash": "abc"}, feature="005")
+    tracking.log_cv(result, {"settings_hash": "xyz"}, feature="005")
+    assert tracking.find_cv_run(EXPERIMENT, "abc") == first
+    assert tracking.load_per_animal(first).equals(result.per_animal)
+
+
+def test_log_table_run(store) -> None:
+    table = pl.DataFrame({"metric": ["event_f1"], "p": [0.5]})
+    run_id = tracking.log_table_run(
+        "compare",
+        {"comparisons": table},
+        params={"a": "1"},
+        metrics={"x": 0.25, "y": math.nan},
+        tags={"run_kind": "comparison"},
+    )
+    run = MlflowClient().get_run(run_id)
+    assert run.data.tags["run_kind"] == "comparison"
+    assert run.data.params == {"a": "1"}
+    assert run.data.metrics == {"x": 0.25}
+    path = mlflow.artifacts.download_artifacts(
+        run_id=run_id, artifact_path="comparisons.parquet"
+    )
+    assert pl.read_parquet(path).equals(table)

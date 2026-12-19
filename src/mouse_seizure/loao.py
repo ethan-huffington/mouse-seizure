@@ -14,6 +14,7 @@ from dataclasses import dataclass, field
 import numpy as np
 import polars as pl
 
+from mouse_seizure import config
 from mouse_seizure.events import form_events
 from mouse_seizure.scoring import animal_metrics, score_recording, summarise
 
@@ -145,12 +146,16 @@ def _events(recording_id: str, pred: np.ndarray) -> pl.DataFrame:
 
 
 def run(
-    recordings: list, tables: dict[str, pl.DataFrame], fit_fold: FitFold
+    recordings: list,
+    tables: dict[str, pl.DataFrame],
+    fit_fold: FitFold,
+    window_s: float = config.WINDOW_S,
 ) -> CVResult:
     """Fit on 7 animals, predict the 8th, form events, score; once per animal.
 
-    ``tables`` maps recording ID to its per-window table, in window order. It holds the
-    window table for the baseline and the feature table for the feature model.
+    ``tables`` maps recording ID to its per-row table, in row order. It holds the window
+    table for the baseline, the feature table for the feature model and the 0.1 s bin
+    table for the U-Net. ``window_s`` is the width of one row (005 research R1).
     """
     _check_training_only(recordings)
     fold_list = folds([r.animal_id for r in recordings])
@@ -170,7 +175,9 @@ def run(
         for rec in (r for r in usable if r.animal_id == fold.evaluation_animal):
             table = tables[rec.recording_id]
             p = fit.predict(table)
-            pred = form_events(table["start_s"].to_numpy(), p, rec.duration_s)
+            pred = form_events(
+                table["start_s"].to_numpy(), p, rec.duration_s, window_s=window_s
+            )
             counts.append(score_recording(rec.events, pred, rec.duration_s))
             labels.append(table["label"].to_numpy())
             probs.append(p)

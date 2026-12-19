@@ -1,9 +1,12 @@
 """Event formation: turn a trace into predicted events (001 research R5; 004 research R1).
 
-A separate stage that sees only window start times, window probabilities, the recording
-duration and a post-processing setting, so any model that produces a trace can use it:
+A separate stage that sees only trace-row start times, their probabilities, the row width,
+the recording duration and a post-processing setting, so any model that produces a trace
+can use it:
 
-1. Window probabilities are averaged onto a ``TRACE_FS`` grid where windows overlap.
+1. Row probabilities are averaged onto a ``TRACE_FS`` grid where rows overlap. A row is a
+   2 s window for the feature models and one 0.1 s bin for the U-Net (005 research R1),
+   whose rows therefore map one-to-one onto the grid.
 2. The grid trace is median-filtered (skipped when the setting has no smoothing).
 3. Hysteresis: each run of bins at or above the continuation threshold is kept if it
    reaches the onset threshold somewhere.
@@ -70,14 +73,24 @@ PROVISIONAL = PostProcessing(
 
 
 def trace_on_grid(
-    start_s: np.ndarray, probability: np.ndarray, duration_s: float
+    start_s: np.ndarray,
+    probability: np.ndarray,
+    duration_s: float,
+    window_s: float = config.WINDOW_S,
 ) -> np.ndarray:
-    """Mean probability of the windows covering each grid bin; 0 where none covers it."""
+    """Mean probability of the rows covering each grid bin; 0 where none covers it.
+
+    Each row covers ``window_s`` from its start. Rows starting at or past the grid's end
+    are ignored.
+    """
     n = round(duration_s * config.TRACE_FS)
-    width = round(config.WINDOW_S * config.TRACE_FS)
+    width = round(window_s * config.TRACE_FS)
     starts = np.round(np.asarray(start_s) * config.TRACE_FS).astype(np.int64)
-    ends = np.minimum(starts + width, n)
     prob = np.asarray(probability, dtype=np.float64)
+    inside = starts < n
+    if not inside.all():
+        starts, prob = starts[inside], prob[inside]
+    ends = np.minimum(starts + width, n)
 
     total = np.zeros(n + 1)
     cover = np.zeros(n + 1)
@@ -154,7 +167,8 @@ def form_events(
     probability: np.ndarray,
     duration_s: float,
     setting: PostProcessing = PROVISIONAL,
+    window_s: float = config.WINDOW_S,
 ) -> np.ndarray:
-    """Predicted events for one recording, from its trace."""
-    trace = trace_on_grid(start_s, probability, duration_s)
+    """Predicted events for one recording, from its trace of rows ``window_s`` wide."""
+    trace = trace_on_grid(start_s, probability, duration_s, window_s)
     return events_from_grid(trace, setting)

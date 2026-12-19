@@ -25,10 +25,54 @@ def _grid(*runs: tuple[float, float], seconds: float = 30.0) -> np.ndarray:
 
 
 def test_signature_is_trace_and_duration_only() -> None:
-    # The one extra argument is post-processing configuration, not model input (004).
+    # The extra arguments are post-processing configuration (004) and the trace's row
+    # width (005), not model input.
     params = inspect.signature(form_events).parameters
-    assert list(params) == ["start_s", "probability", "duration_s", "setting"]
+    assert list(params) == [
+        "start_s",
+        "probability",
+        "duration_s",
+        "setting",
+        "window_s",
+    ]
     assert params["setting"].default is PROVISIONAL
+    assert params["window_s"].default == config.WINDOW_S
+
+
+@pytest.mark.parametrize("seed", [0, 1, 2])
+def test_default_window_width_is_unchanged(seed: int) -> None:
+    rng = np.random.default_rng(seed)
+    starts = np.arange(0.0, 118.0 + 1e-9, config.STEP_S)
+    p = rng.random(len(starts))
+    default = trace_on_grid(starts, p, 120.0)
+    explicit = trace_on_grid(starts, p, 120.0, window_s=config.WINDOW_S)
+    assert np.array_equal(default, explicit)
+    assert np.array_equal(
+        form_events(starts, p, 120.0), form_events(starts, p, 120.0, PROVISIONAL, 2.0)
+    )
+
+
+def test_bin_rows_map_one_to_one_onto_the_grid() -> None:
+    # 005 research R1-R2: one 0.1 s row per grid bin, plus a partial last row that starts
+    # at the grid's end and is dropped.
+    rng = np.random.default_rng(0)
+    duration = 12.65  # round(126.5) = 126 grid bins; ceil(126.5) = 127 rows
+    starts = np.arange(127) * config.TRACE_BIN_S
+    p = rng.random(127)
+    grid = trace_on_grid(starts, p, duration, window_s=config.TRACE_BIN_S)
+    assert len(grid) == 126
+    assert np.array_equal(grid, p[:126])
+
+
+def test_bin_rows_form_events_at_bin_resolution() -> None:
+    p = np.zeros(300)
+    p[100:117] = 0.9  # 1.7 s above threshold, starting at 10.0 s
+    starts = np.arange(300) * config.TRACE_BIN_S
+    pred = form_events(starts, p, 30.0, window_s=config.TRACE_BIN_S)
+    assert np.allclose(pred, [[10.0, 11.7]])
+    # The same rows read as 2 s windows would smear the event past its end.
+    wide = form_events(starts, p, 30.0)
+    assert wide[0, 1] > 12.0
 
 
 def test_close_runs_merge_then_duration_filter() -> None:
