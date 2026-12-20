@@ -9,6 +9,8 @@ trace is the per-sample probability averaged into 0.1 s bins, one row per event-
 receives only the training animals' bin tables and looks up their recordings.
 """
 
+import hashlib
+import json
 import math
 import time
 
@@ -18,9 +20,9 @@ import torch
 from torch import nn
 from torch.nn import functional as F
 
-from mouse_seizure import config
+from mouse_seizure import config, prepare
 from mouse_seizure.config import UNetParams
-from mouse_seizure.loao import FitFold, Fold, FoldFit
+from mouse_seizure.loao import CVResult, FitFold, Fold, FoldFit, GroupFold
 from mouse_seizure.stage2 import paired_test
 
 # --- model -------------------------------------------------------------------------
@@ -291,10 +293,14 @@ def pick_device() -> torch.device:
 # --- the LOAO fold -----------------------------------------------------------------
 
 
-def fold_seed(seed: int, fold: Fold) -> int:
-    """``seed × 1000`` + the evaluation animal's index among the fold's sorted animals."""
-    animals = sorted((fold.evaluation_animal, *fold.training_animals))
-    return seed * 1000 + animals.index(fold.evaluation_animal)
+def fold_seed(seed: int, fold: Fold | GroupFold) -> int:
+    """``seed × 1000`` + the first held-out animal's index among the fold's sorted animals.
+
+    For a single-animal fold that is the evaluation animal (feature 005); group folds
+    (006 research R2) use their first held-out animal.
+    """
+    animals = sorted({*fold.held_out, *fold.training_animals})
+    return seed * 1000 + animals.index(fold.held_out[0])
 
 
 def make_fit_fold(
@@ -362,6 +368,62 @@ def make_fit_fold(
         )
 
     return fit_fold
+
+
+# --- run records ------------------------------------------------------------------
+
+
+def run_settings(manifest: dict, seed: int, params: UNetParams = config.UNET) -> dict:
+    """Every setting that decides a LOAO run's results, and its hash (005 run-record.md).
+
+    For ``config.UNET`` the result is exactly feature 005's, so its settings hash holds.
+    """
+    totals = prepare.dataset_totals(manifest, "train")
+    settings = {
+        "model": "unet",
+        **{f"unet_{k}": v for k, v in params.as_dict().items()},
+        "seed": seed,
+        "trace_window_s": config.TRACE_BIN_S,
+        "target_fs": config.TARGET_FS,
+        "bandpass_low": config.BANDPASS[0],
+        "bandpass_high": config.BANDPASS[1],
+        "filter_order": config.FILTER_ORDER,
+        "notch": "none",
+        "label_rule": "majority",
+        "threshold": config.THRESHOLD,
+        "merge_gap_s": config.MERGE_GAP_S,
+        "min_duration_s": config.MIN_DURATION_S,
+        "trace_fs": config.TRACE_FS,
+        **{f"scoring.{k}": v for k, v in config.SCORING.as_dict().items()},
+        "cache_key": manifest["cache_key"],
+        "n_animals": totals["animals"],
+        "n_recordings": totals["recordings"],
+        "train_hours": round(totals["hours"], 3),
+    }
+    digest = hashlib.sha256(
+        json.dumps(settings, sort_keys=True, default=str).encode()
+    ).hexdigest()
+    return {**settings, "settings_hash": digest}
+
+
+def print_folds(result: CVResult) -> None:
+    """One line per fold: training time, loss, headline metrics, AUPRC vs prevalence."""
+    print(
+        "\nevaluation_animal  train_min  final_loss  sens    FA/h    event_F1  "
+        "sample_F1  AUPRC   prevalence"
+    )
+    for row in result.per_animal.iter_rows(named=True):
+        animal = row["evaluation_animal"]
+        fm = result.fold_metrics[animal]
+        flag = (
+            "" if row["auprc_beats_prevalence"] else "  <- AUPRC <= prevalence (SC-004)"
+        )
+        print(
+            f"{animal:<18} {fm['train_seconds'] / 60:>9.1f}  {fm['final_loss']:>10.4f}"
+            f"  {row['event_sensitivity']:.3f}  {row['false_alarms_per_hour']:>6.2f}"
+            f"  {row['event_f1']:>8.3f}  {row['sample_f1']:>9.3f}  {row['auprc']:.3f}"
+            f"  {row['prevalence']:>10.4f}{flag}"
+        )
 
 
 # --- comparisons -------------------------------------------------------------------

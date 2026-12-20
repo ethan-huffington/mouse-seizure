@@ -27,7 +27,10 @@ caffeinate -s uv run python experiments/catboost_stage2.py   # stage-2 search; -
 uv run python experiments/make_search_figures.py             # figures in docs/search-strategy.html
 caffeinate -s uv run python experiments/unet_loao.py --seed 0  # U-Net LOAO (about 55 min on the M4 GPU)
 uv run python experiments/unet_compare.py                    # U-Net vs CatBoost, seed 1 vs seed 0
-uv run python experiments/check_unet.py catboost             # also: leakage RUN, traces RUN
+uv run python experiments/check_unet.py catboost             # also: leakage RUN, traces RUN, search, reproduce RUN ANIMAL
+caffeinate -s uv run python experiments/unet_search.py       # U-Net stage-1 search, one chunk (≤ 6 h); rerun to resume
+uv run python experiments/unet_finals.py --dry-run           # finals cost estimate against the 24 h U-Net budget
+caffeinate -s uv run python experiments/unet_finals.py       # U-Net top 3: full LOAO each
 uv run mlflow ui --backend-store-uri sqlite:///artifacts/mlflow/mlflow.db
 ```
 
@@ -147,6 +150,64 @@ differs from seed 0 by at most 0.007 in mean F1 and κ (every metric p ≥ 0.25)
 fold's AUPRC on bins beats prevalence (0.58–0.93; not comparable with CatBoost's AUPRC on
 windows). v1's recipe was itself chosen on these animals, so "untuned" is mildly
 optimistic.
+
+## U-Net stage-1 search
+
+The U-Net's training settings are tuned against AUPRC on 0.1 s bins, the same way as
+CatBoost's stage 1: the same 4 fixed animal pairs, the same score, seeded TPE, median
+pruning after 2 folds, and resume with a fingerprint check.
+
+- **Space.** Widths (8–64, 16–128, 24–192, or a 5-level 16–256), kernel 5–15, 1,000–4,000
+  steps, peak learning rate 5e-4–5e-3, cross-entropy share of the loss 0.2–1.0, seizure-draw
+  share 0.25–0.75, and segments of 10, 20 or 40 s. The batch always holds 320 s of signal.
+  Configuration 0 is the untuned recipe.
+- **Budget.** 40 configurations or 14 h, in chunks of at most 6 h, so that feature 005,
+  the search and the finals fit in the constitution's 24 h for the U-Net. Before the
+  finals start, their cost is estimated from the search times, and they refuse to start
+  if the total would pass 24 h.
+- **Prediction.** Pieces of 16,384 samples with 2,048 samples of overlap on each side,
+  more than any searched network's receptive field (checked in tests). Piece boundaries
+  therefore do not change the trace.
+
+**Search** (run `7dd6cf7a47ad44b094524703a4a2c180`). 28 configurations in 14.9 h: 18
+complete, 10 pruned, none failed. The best score is 0.870 (configuration 27), against
+0.774 for the untuned recipe.
+- **What scored best.** The two top configurations are near-identical: the 5-level network
+  with kernel 15, 10 s segments, a seizure share of about a third, about 1e-3 learning
+  rate and 2,700–3,600 steps. Its receptive field is about 3.4 s each side, against 1 s
+  for the untuned recipe. Every other configuration scored 0.831 or less.
+- **Wasted budget.** Configurations 7–9 repeat 1–3 exactly, because a resumed chunk
+  restarts the seeded sampler's random start-up draws. That cost about 1.6 h of the
+  budget. Details are in research R8 of `specs/006-unet-stage1-search/research.md`.
+
+**Finals** (full 8-fold LOAO, provisional event formation, selected maxima, means over 8
+animals).
+
+| | event sens | FA/h | event F1 | sample F1 | κ | \|count error\| /h | AUPRC (bins) |
+|---|---|---|---|---|---|---|---|
+| untuned U-Net (005, seed 0) | 0.983 | 15.3 | 0.743 | 0.747 | 0.737 | 15.6 | 0.780 |
+| configuration 27, `eb9be498…` | 0.968 | 8.5 | 0.818 | 0.786 | 0.778 | 8.4 | 0.877 |
+| configuration 6, `21141b73…` | 0.969 | 7.7 | 0.830 | 0.784 | 0.776 | 7.4 | 0.879 |
+| configuration 18, `8dd383f8…` | 0.982 | 12.8 | 0.777 | 0.758 | 0.748 | 12.5 | 0.835 |
+
+Paired signed-rank tests below are over the 8 animals; they were computed for this
+summary and not logged.
+- **Against the untuned U-Net.** The search gains hold in full LOAO. For configuration 27,
+  AUPRC rises by 0.097 and event F1 by 0.075, and false alarms fall by 6.8 per hour (all
+  p = 0.008). Event sensitivity falls by 0.016 (p = 0.047).
+- **Configurations 27 and 6.** They are indistinguishable (every metric p ≥ 0.05).
+- **Against untuned CatBoost (002).** Configuration 27 has higher event sensitivity
+  (+0.041), sample F1 (+0.068) and κ (+0.069), all p = 0.008, but makes 3.0 more false
+  alarms per hour (p = 0.016). Its event F1 is inside the noise (−0.024, p = 0.31).
+- **Against CatBoost configuration 26.** Configuration 27 leads on event F1 (+0.054) and
+  makes 3.8 fewer false alarms per hour (both p = 0.016).
+- **Caveats.** These comparisons all use the provisional setting, which favours CatBoost's
+  smoother 2 s trace. The deciding comparison comes after each model's own stage 2.
+- **Every fold beats prevalence.** AUPRC on bins ranges from 0.66 to 0.96 across the three
+  finals.
+- **Checks pass.** No configuration or final trained on its held-out animals, all 40
+  traces of each final reload from its run ID, and a retrained fold reproduces its trace.
+- **Compute.** The U-Net total is now 22.9 of its 24 h.
 
 ## Scoring
 

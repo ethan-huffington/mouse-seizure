@@ -240,22 +240,34 @@ def log_table_run(
 SEARCH_FEATURE = "003-catboost-stage1-search"
 
 
-def _experiment_id() -> str:
-    exp = mlflow.get_experiment_by_name(config.STAGE1.experiment)
+def _definition(definition):
+    from mouse_seizure import search
+
+    return definition or search.catboost_definition()
+
+
+def _experiment_id(definition=None) -> str:
+    name = _definition(definition).budget.experiment
+    exp = mlflow.get_experiment_by_name(name)
     if exp is None:
-        return open_experiment(config.STAGE1.experiment)
+        return open_experiment(name)
     return exp.experiment_id
 
 
-def create_search_run(params: dict, *, study_name: str) -> str:
-    """The search run (``run_kind = search``); its ID is stored with the study."""
+def create_search_run(params: dict, *, study_name: str, definition=None) -> str:
+    """The search run (``run_kind = search``); its ID is stored with the study.
+
+    ``definition`` (a ``search.SearchDefinition``; CatBoost's when omitted) names the
+    experiment and the feature tag.
+    """
+    d = _definition(definition)
     client = MlflowClient()
     run = client.create_run(
-        _experiment_id(),
+        _experiment_id(d),
         run_name=f"search-{study_name}",
         tags={
             **code_version(),
-            "feature": SEARCH_FEATURE,
+            "feature": d.feature,
             "run_kind": "search",
             "study_name": study_name,
         },
@@ -268,28 +280,29 @@ def create_search_run(params: dict, *, study_name: str) -> str:
     return run.info.run_id
 
 
-def _configuration_runs(parent_run_id: str) -> dict[str, str]:
+def _configuration_runs(parent_run_id: str, definition=None) -> dict[str, str]:
     runs = MlflowClient().search_runs(
-        [_experiment_id()],
+        [_experiment_id(definition)],
         filter_string=f"tags.mlflow.parentRunId = '{parent_run_id}'",
         max_results=10_000,
     )
     return {r.data.tags.get("configuration"): r.info.run_id for r in runs}
 
 
-def log_configuration(trial, parent_run_id: str) -> None:
+def log_configuration(trial, parent_run_id: str, definition=None) -> None:
     """One nested run per configuration, logged when it ends. Skips one already logged."""
     from mouse_seizure import search
 
+    d = _definition(definition)
     status = search.status(trial)
     if status in ("waiting", "running"):
         return
-    if str(trial.number) in _configuration_runs(parent_run_id):
+    if str(trial.number) in _configuration_runs(parent_run_id, d):
         return
     role = trial.user_attrs.get("role", "search")
-    params = {k: v for k, v in search.settings_used(trial).items() if v is not None}
-    if role == "defaults":
-        rates = trial.user_attrs.get("learning_rate_resolved", [])
+    params = {k: v for k, v in search.settings_used(trial, d).items() if v is not None}
+    rates = trial.user_attrs.get("learning_rate_resolved", [])
+    if role == "defaults" and "learning_rate_resolved" in trial.user_attrs:
         params["learning_rate_resolved"] = ",".join(f"{r:g}" for r in rates)
     metrics = {k: v for k, v in trial.user_attrs.items() if k.startswith("auprc_")}
     if status == "complete":
@@ -298,7 +311,7 @@ def log_configuration(trial, parent_run_id: str) -> None:
 
     client = MlflowClient()
     run = client.create_run(
-        _experiment_id(),
+        _experiment_id(d),
         run_name=f"configuration-{trial.number}",
         tags={
             **code_version(),
@@ -322,11 +335,14 @@ def log_configuration(trial, parent_run_id: str) -> None:
     )
 
 
-def log_search_summary(study, run_id: str) -> None:
+def log_search_summary(
+    study, run_id: str, definition=None, extra_metrics: dict | None = None
+) -> None:
     """Update the search run's summary metrics and artifacts (overwritten each chunk)."""
     from mouse_seizure import search
 
-    b = search.budget(study)
+    d = _definition(definition)
+    b = search.budget(study, d)
     best = search.top(study, 1)
     defaults = [
         t
@@ -349,6 +365,7 @@ def log_search_summary(study, run_id: str) -> None:
         metrics["defaults_score"] = defaults[0].value
     if best and defaults:
         metrics["gain_over_defaults"] = best[0].value - defaults[0].value
+    metrics.update(extra_metrics or {})
 
     client = MlflowClient()
     now = int(datetime.now(UTC).timestamp() * 1000)
@@ -360,12 +377,39 @@ def log_search_summary(study, run_id: str) -> None:
     )
     with tempfile.TemporaryDirectory() as tmpdir:
         tmp = Path(tmpdir)
-        search.configurations_table(study).write_parquet(tmp / "configurations.parquet")
+        search.configurations_table(study, d).write_parquet(
+            tmp / "configurations.parquet"
+        )
         (tmp / "search_space.json").write_text(
-            json.dumps(search.space_dict(), indent=1) + "\n"
+            json.dumps(search.space_dict(d), indent=1) + "\n"
         )
         client.log_artifact(run_id, str(tmp / "configurations.parquet"))
         client.log_artifact(run_id, str(tmp / "search_space.json"))
+
+
+def unet_hours() -> float:
+    """U-Net GPU hours to date (006 research R5, SC-009).
+
+    Summed ``wall_minutes`` of finished U-Net cross-validation runs (feature 005's and the
+    finals), the U-Net search's ``hours_used`` and ``config.UNET_UNLOGGED_HOURS``.
+    """
+    client = MlflowClient()
+    hours = config.UNET_UNLOGGED_HOURS
+    for name in (config.UNET_EXPERIMENT, config.UNET_STAGE1.experiment):
+        exp = client.get_experiment_by_name(name)
+        if exp is None:
+            continue
+        for run in client.search_runs(
+            [exp.experiment_id],
+            filter_string="attributes.status = 'FINISHED'",
+            max_results=10_000,
+        ):
+            kind = run.data.tags.get("run_kind")
+            if kind == "cv_parent":
+                hours += run.data.metrics.get("wall_minutes", 0.0) / 60
+            elif kind == "search":
+                hours += run.data.metrics.get("hours_used", 0.0)
+    return hours
 
 
 # --- stage-2 search records (004 research R12) ---------------------------------------

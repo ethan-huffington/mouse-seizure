@@ -3,6 +3,8 @@
     uv run python experiments/check_unet.py catboost [RUN]   # SC-006, default run b2ed33ac
     uv run python experiments/check_unet.py leakage RUN      # SC-002
     uv run python experiments/check_unet.py traces RUN       # SC-005
+    uv run python experiments/check_unet.py search           # 006 SC-006: every configuration
+    uv run python experiments/check_unet.py reproduce RUN ANIMAL  # retrain one fold, compare
 
 Each prints PASS or FAIL per check and exits 1 if any check fails.
 """
@@ -152,8 +154,92 @@ def check_traces(run_id: str) -> bool:
     return ok
 
 
+def check_search() -> bool:
+    """006 SC-006: no configuration's fold trained on its held-out animals or the test split."""
+    from mouse_seizure import loao, search, unet_search
+
+    d = unet_search.definition()
+    manifest = prepare.prepare_all()
+    animal_of = {
+        r.recording_id: r.animal_id
+        for split in ("train", "test")
+        for r in prepare.load_recordings(split, manifest)
+    }
+    animals = sorted({a for a in animal_of.values() if a.startswith("train_")})
+    folds = loao.grouped_folds(animals, d.budget.group_size)
+    study = search.open_search(manifest, folds, create=False, definition=d)
+    ok, checked = True, 0
+    for t in study.get_trials():
+        for i, fold in enumerate(folds):
+            drawn = t.user_attrs.get(f"training_recordings_{i}")
+            if drawn is None:
+                continue
+            owners = {animal_of.get(r, "unknown") for r in drawn.split(",")}
+            bad = owners != set(fold.training_animals)
+            ok &= not bad
+            checked += 1
+            if bad:
+                print(f"  configuration {t.number}, fold {fold.name}: LEAK {owners}")
+    print(
+        f"006 SC-006 {'PASS' if ok else 'FAIL'}: {checked} configuration folds checked"
+    )
+    return ok
+
+
+def _params_from_run(run_id: str) -> tuple[config.UNetParams, int]:
+    import dataclasses
+
+    p = MlflowClient().get_run(run_id).data.params
+    kwargs = {}
+    for f in dataclasses.fields(config.UNetParams):
+        raw = p[f"unet_{f.name}"]
+        if f.name == "widths":
+            kwargs[f.name] = tuple(int(w) for w in raw.split(","))
+        elif isinstance(f.default, int):
+            kwargs[f.name] = int(raw)
+        else:
+            kwargs[f.name] = float(raw)
+    return config.UNetParams(**kwargs), int(p["seed"])
+
+
+def check_reproduce(run_id: str, animal: str) -> bool:
+    """Retrain one fold of a logged U-Net run from its own params; compare its trace."""
+    from mouse_seizure import loao, unet
+
+    params, seed = _params_from_run(run_id)
+    recordings = [
+        r
+        for r in prepare.load_recordings("train", prepare.prepare_all())
+        if not r.excluded
+    ]
+    fold = next(
+        f for f in loao.folds([r.animal_id for r in recordings]) if f.name == animal
+    )
+    tables = {r.recording_id: unet.bin_table(r) for r in recordings}
+    fit = unet.make_fit_fold(recordings, seed=seed, params=params)(
+        fold,
+        {
+            a: [tables[r.recording_id] for r in recordings if r.animal_id == a]
+            for a in fold.training_animals
+        },
+    )
+    logged = tracking.load_traces(run_id).filter(pl.col("animal_id") == animal)
+    ok = True
+    for rec in sorted(
+        (r for r in recordings if r.animal_id == animal), key=lambda r: r.recording_id
+    ):
+        p = fit.predict(tables[rec.recording_id]).astype(np.float32)
+        old = logged.filter(pl.col("recording_id") == rec.recording_id)
+        same = np.array_equal(p, old["probability"].to_numpy())
+        ok &= same
+        print(f"  {rec.recording_id}: {'identical' if same else 'DIFFERS'}")
+    print(f"SC-005 {'PASS' if ok else 'FAIL'}: {animal} of run {run_id[:8]} retrained")
+    return ok
+
+
 def main() -> int:
-    if len(sys.argv) < 2 or sys.argv[1] not in {"catboost", "leakage", "traces"}:
+    commands = {"catboost", "leakage", "traces", "search", "reproduce"}
+    if len(sys.argv) < 2 or sys.argv[1] not in commands:
         print(__doc__)
         return 2
     command = sys.argv[1]
@@ -161,10 +247,18 @@ def main() -> int:
     if command == "catboost":
         tracking.open_experiment("catboost-features")
         return 0 if check_catboost(run_id or CATBOOST_UNTUNED) else 1
+    if command == "search":
+        return 0 if check_search() else 1
+    if command == "reproduce":
+        if run_id is None or len(sys.argv) < 4:
+            print("reproduce needs a run ID and an animal")
+            return 2
+        tracking.open_experiment(config.UNET_EXPERIMENT)
+        return 0 if check_reproduce(run_id, sys.argv[3]) else 1
     if run_id is None:
         print(f"{command} needs a run ID")
         return 2
-    tracking.open_experiment(config.UNET_EXPERIMENT)
+    tracking.open_experiment(config.UNET_EXPERIMENT)  # sets the store; IDs are global
     check = check_leakage if command == "leakage" else check_traces
     return 0 if check(run_id) else 1
 

@@ -219,3 +219,31 @@ def test_compare_per_animal_matches_by_animal() -> None:
     assert 0 <= row["p"] <= 1
     with pytest.raises(ValueError, match="same animals"):
         unet.compare_per_animal(a, b.head(2), ("m",))
+
+
+@pytest.mark.parametrize(
+    ("widths", "kernel"), [((4, 8), 3), ((4, 8, 16), 5), ((4,), 9)]
+)
+def test_receptive_bound_holds(widths: tuple[int, ...], kernel: int) -> None:
+    # 006 research R4: perturbing one input sample changes no output beyond the bound.
+    params = config.UNetParams(
+        widths=widths, kernel=kernel, segment_s=2.0, piece_n=512, margin_n=128
+    )
+    torch.manual_seed(0)
+    model = unet.UNet1D(widths, kernel).eval()
+    x = torch.randn(1, 1, 512)
+    reach = 0
+    for j in (200, 201, 203, 255):
+        y = x.clone()
+        y[0, 0, j] += 10.0
+        with torch.no_grad():
+            changed = (model(y) - model(x)).abs()[0] > 1e-6
+        idx = torch.nonzero(changed).flatten()
+        reach = max(reach, int((idx - j).abs().max()))
+    assert reach <= params.receptive_half_n
+    assert reach >= params.receptive_half_n // 3  # the bound is not wildly loose
+
+
+def test_margin_below_receptive_reach_is_refused() -> None:
+    with pytest.raises(ValueError, match="receptive"):
+        config.UNetParams(widths=(16, 32, 64, 128, 256), kernel=15)

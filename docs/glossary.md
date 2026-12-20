@@ -71,8 +71,12 @@ for data segments.
 - **Seizure draw**: drawing a training segment so that it contains an annotated event,
   with probability 0.5 per segment. The U-Net's only rebalancing of the rare positive
   class; recordings themselves are unchanged.
-- **Training step**: one optimiser update on one batch of 16 training segments. The U-Net
-  trains for a fixed number of steps (2,500) per fold, with no early stopping.
+- **Training step**: one optimiser update on one batch of training segments (16 in v1's
+  recipe). The U-Net trains for a fixed number of steps per fold (2,500 in v1's recipe),
+  with no early stopping.
+- **Batch signal**: the seconds of signal in one U-Net training batch, fixed at 320 s in
+  the U-Net search: 32 segments of 10 s, 16 of 20 s or 8 of 40 s. Segment length then
+  changes context, not compute.
 - **Seed spread**: the per-animal differences between two otherwise identical U-Net runs
   that differ only in seed. It measures training noise, against which model differences
   are read.
@@ -92,14 +96,15 @@ for data segments.
 
 ## Tuning
 
-- **Search**: the stage-1 hunt for CatBoost settings (feature 003). It scores each set of
-  settings against AUPRC on grouped folds, within a fixed budget, and is resumable across
+- **Search**: the stage-1 hunt for model settings: CatBoost's (feature 003) and the
+  U-Net's (feature 006). It scores each set of settings against AUPRC on grouped folds, within a fixed budget, and is resumable across
   sessions. Stage 2 (post-processing against event F1) is a separate step.
 - **Configuration**: one set of model settings tried by the search, numbered from 0.
   Optuna calls it a *trial*; in this project that word is used only in that API sense,
   never for a data segment.
-- **Defaults configuration**: configuration 0, CatBoost's own defaults as feature 002 ran
-  them. Every other configuration is compared with it.
+- **Defaults configuration**: configuration 0, the untuned settings: CatBoost's own
+  defaults as feature 002 ran them, or the U-Net's v1 recipe as feature 005 ran it. Every
+  other configuration is compared with it.
 - **Grouped fold**: a search fold that holds out a fixed pair of animals and trains on the
   other 6. The 8 training animals make 4 grouped folds. They are coarser than LOAO folds
   and are used only to rank configurations (Principle II).

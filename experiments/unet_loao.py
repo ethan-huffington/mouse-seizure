@@ -10,8 +10,6 @@ run's (SC-003).
 """
 
 import argparse
-import hashlib
-import json
 import sys
 import time
 
@@ -21,55 +19,6 @@ import polars as pl
 from mouse_seizure import config, loao, prepare, tracking, unet
 
 FEATURE = "005-unet-loao-baseline"
-
-
-def run_settings(manifest: dict, seed: int) -> dict:
-    """Every setting that decides the run's results, and its hash (run-record.md)."""
-    totals = prepare.dataset_totals(manifest, "train")
-    settings = {
-        "model": "unet",
-        **{f"unet_{k}": v for k, v in config.UNET.as_dict().items()},
-        "seed": seed,
-        "trace_window_s": config.TRACE_BIN_S,
-        "target_fs": config.TARGET_FS,
-        "bandpass_low": config.BANDPASS[0],
-        "bandpass_high": config.BANDPASS[1],
-        "filter_order": config.FILTER_ORDER,
-        "notch": "none",
-        "label_rule": "majority",
-        "threshold": config.THRESHOLD,
-        "merge_gap_s": config.MERGE_GAP_S,
-        "min_duration_s": config.MIN_DURATION_S,
-        "trace_fs": config.TRACE_FS,
-        **{f"scoring.{k}": v for k, v in config.SCORING.as_dict().items()},
-        "cache_key": manifest["cache_key"],
-        "n_animals": totals["animals"],
-        "n_recordings": totals["recordings"],
-        "train_hours": round(totals["hours"], 3),
-    }
-    digest = hashlib.sha256(
-        json.dumps(settings, sort_keys=True, default=str).encode()
-    ).hexdigest()
-    return {**settings, "settings_hash": digest}
-
-
-def print_folds(result: loao.CVResult) -> None:
-    print(
-        "\nevaluation_animal  train_min  final_loss  sens    FA/h    event_F1  "
-        "sample_F1  AUPRC   prevalence"
-    )
-    for row in result.per_animal.iter_rows(named=True):
-        animal = row["evaluation_animal"]
-        fm = result.fold_metrics[animal]
-        flag = (
-            "" if row["auprc_beats_prevalence"] else "  <- AUPRC <= prevalence (SC-004)"
-        )
-        print(
-            f"{animal:<18} {fm['train_seconds'] / 60:>9.1f}  {fm['final_loss']:>10.4f}"
-            f"  {row['event_sensitivity']:.3f}  {row['false_alarms_per_hour']:>6.2f}"
-            f"  {row['event_f1']:>8.3f}  {row['sample_f1']:>9.3f}  {row['auprc']:.3f}"
-            f"  {row['prevalence']:>10.4f}{flag}"
-        )
 
 
 def compare_traces(result: loao.CVResult, animals: list[str], run_id: str) -> bool:
@@ -106,7 +55,7 @@ def main() -> int:
 
     t0 = time.perf_counter()
     manifest = prepare.prepare_all()
-    settings = run_settings(manifest, args.seed)
+    settings = unet.run_settings(manifest, args.seed)
     tracking.open_experiment(config.UNET_EXPERIMENT)
     if not args.folds and not args.force:
         done = tracking.find_cv_run(config.UNET_EXPERIMENT, settings["settings_hash"])
@@ -151,7 +100,7 @@ def main() -> int:
             return 0 if compare_traces(result, sorted(chosen), args.compare_to) else 1
         return 0
 
-    print_folds(result)
+    unet.print_folds(result)
     with pl.Config(tbl_rows=-1, float_precision=4):
         print(result.summary)
     if result.excluded:

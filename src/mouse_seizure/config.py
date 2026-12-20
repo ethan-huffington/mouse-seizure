@@ -388,6 +388,11 @@ class UNetParams:
                 f"margin_n must be a multiple of {unit} with 0 <= 2 × margin_n < "
                 f"piece_n, got {self.margin_n}"
             )
+        if self.margin_n < self.receptive_half_n:
+            raise ValueError(
+                f"margin_n ({self.margin_n}) is below the receptive half-width "
+                f"({self.receptive_half_n} samples) of widths {w}, kernel {self.kernel}"
+            )
         if self.segment_n % unit:
             raise ValueError(
                 f"segment samples ({self.segment_n}) must be divisible by {unit}"
@@ -400,6 +405,19 @@ class UNetParams:
     def segment_n(self) -> int:
         return round(self.segment_s * TARGET_FS)
 
+    @property
+    def receptive_half_n(self) -> int:
+        """Upper bound on how far, in samples, an input can influence an output (006 R4).
+
+        Two kernel-``k`` convolutions per level at strides 1 … 2^L (encoder, bottleneck,
+        decoder) and one pooling per encoder level give a receptive field of
+        ``2(k−1)(2(2^L − 1) + 2^L) + 2^L`` samples; half of it plus ``2^L`` for pooling
+        alignment bounds the reach on either side.
+        """
+        levels = 2 ** len(self.widths)
+        span = 2 * (self.kernel - 1) * (2 * (levels - 1) + levels) + levels
+        return span // 2 + 1 + levels
+
     def as_dict(self) -> dict[str, str | int | float]:
         """Logged parameters, tuples joined as strings."""
         return {
@@ -409,3 +427,47 @@ class UNetParams:
 
 
 UNET = UNetParams()
+
+
+# --- 006: U-Net stage-1 search -------------------------------------------------------
+
+UNET_STAGE1 = Stage1Params(
+    study_name="unet-stage1",
+    experiment="unet-stage1",
+    group_size=2,
+    max_configurations=40,
+    max_hours=14.0,
+    chunk_hours=6.0,
+    prune_n_startup=5,
+    prune_at_fold=2,
+    sampler_seed=0,
+    n_final=3,
+)
+"""The U-Net search's budget (006 FR-007): 40 configurations or 14 h, chunks of at most
+6 h, so the U-Net stays within the constitution's 24 h with the finals."""
+
+UNET_SPACE: tuple[SearchDim, ...] = (
+    SearchDim(
+        "widths",
+        "categorical",
+        choices=("8,16,32,64", "16,32,64,128", "24,48,96,192", "16,32,64,128,256"),
+    ),
+    SearchDim("kernel", "categorical", choices=(5, 7, 9, 11, 15)),
+    SearchDim("steps", "int", 1000, 4000, log=True),
+    SearchDim("max_lr", "float", 5e-4, 5e-3, log=True),
+    SearchDim("bce_weight", "float", 0.2, 1.0),
+    SearchDim("positive_fraction", "float", 0.25, 0.75),
+    SearchDim("segment_s", "categorical", choices=(10.0, 20.0, 40.0)),
+)
+"""006 research R3. 32-channel bases are excluded for cost (3–4× v1's step time)."""
+
+BATCH_SIGNAL_S = 320.0
+"""Signal per training batch, s: ``batch_size = BATCH_SIGNAL_S / segment_s`` (006 R3), so
+segment length changes context, not compute. v1's recipe: 16 × 20 s."""
+
+UNET_SEARCH_BASE = UNetParams(piece_n=16384, margin_n=2048)
+"""What every searched configuration and final starts from: v1's recipe with prediction
+pieces wide enough for the deepest, widest-kernel model in the space (006 R4)."""
+
+UNET_UNLOGGED_HOURS = 0.4
+"""GPU time of feature 005 not in any MLflow run (smoke tests, the reproduction check)."""

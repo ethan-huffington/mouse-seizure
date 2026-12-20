@@ -1,12 +1,16 @@
-"""The CatBoost stage-1 search (003 spec US1; research R1-R8).
+"""Stage-1 searches: CatBoost (003 spec US1; research R1-R8) and the U-Net (006).
 
-Each configuration is a set of CatBoost settings, scored by the mean of the 8 training
+Each configuration is a set of model settings, scored by the mean of the 8 training
 animals' out-of-fold AUPRCs over 4 folds that hold out fixed pairs of animals. Optuna
 proposes configurations (TPE, seeded) and stops poor ones early (median pruning after 2
 folds). This module adds what Optuna lacks:
 - the budget across chunks (40 configurations or 12 h)
 - resuming after an interruption
 - a fingerprint that stops one search from mixing code or settings versions
+
+What is model-specific (budget, space, driver script, how settings reach the model) is a
+``SearchDefinition`` (006 research R1). Every function takes ``definition``; omitted, it
+is CatBoost's, rebuilt from ``config`` at call time.
 
 Optuna calls a configuration a *trial*. In this project the word means nothing else.
 """
@@ -16,7 +20,7 @@ import json
 import math
 import time
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, datetime
 
 import numpy as np
@@ -29,6 +33,7 @@ from mouse_seizure import catboost_model, config
 from mouse_seizure.loao import GroupFold
 
 SETTING_NAMES = tuple(d.name for d in config.STAGE1_SPACE)
+"""CatBoost's searched settings."""
 
 DEFAULT_SETTINGS = {
     "depth": 6,
@@ -41,23 +46,71 @@ DEFAULT_SETTINGS = {
 """CatBoost 1.2.10's CPU defaults for the searched settings, as feature 002 used them.
 The learning rate is chosen by CatBoost and read back per fold (research R5)."""
 
-Report = Callable[[int, dict[str, float], float, float], bool]
-"""``report(fold_index, auprc_so_far, fold_seconds, learning_rate) -> prune?``"""
-EvaluateFn = Callable[[dict | None, Report], dict[str, float]]
+Report = Callable[..., bool]
+"""``report(fold_index, auprc_so_far, fold_seconds, learning_rate, extra=None) -> prune?``
+
+``learning_rate`` is CatBoost's resolved rate, or ``None`` for models without one;
+``extra`` holds further per-fold records, stored as configuration attributes (006)."""
+EvaluateFn = Callable[[object, Report], dict[str, float]]
+"""``evaluate(model_settings, report)``; model settings are ``params_of``'s result."""
+
+
+# --- the definition ------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class SearchDefinition:
+    """What one stage-1 search needs beyond the generic machinery (006 data-model)."""
+
+    budget: config.Stage1Params
+    space: tuple[config.SearchDim, ...]
+    script: str
+    """Driver script, relative to the project root; hashed with ``src/``."""
+    settings: Callable[[], dict]
+    """Fingerprint items besides code and data."""
+    to_model: Callable[[dict | None], object]
+    """Suggested settings (``None`` for the defaults) -> what ``evaluate`` receives."""
+    defaults_used: Callable[[FrozenTrial], dict]
+    """The searched settings reported for the defaults configuration."""
+    feature: str
+    """MLflow ``feature`` tag of the search's runs."""
+    extra_columns: dict[str, Callable[[dict], object]] = field(default_factory=dict)
+    """Derived columns for the configurations table and configuration runs."""
+
+    @property
+    def setting_names(self) -> tuple[str, ...]:
+        return tuple(d.name for d in self.space)
+
+
+def catboost_definition() -> SearchDefinition:
+    """Feature 003's search, from ``config`` as it is now (tests may patch it)."""
+    return SearchDefinition(
+        budget=config.STAGE1,
+        space=config.STAGE1_SPACE,
+        script="experiments/catboost_search.py",
+        settings=config.stage1_settings,
+        to_model=lambda s: None if s is None else _to_catboost(s),
+        defaults_used=_catboost_defaults_used,
+        feature="003-catboost-stage1-search",
+    )
+
+
+def _d(definition: SearchDefinition | None) -> SearchDefinition:
+    return definition or catboost_definition()
 
 
 # --- the space -----------------------------------------------------------------
 
 
-def space_dict() -> dict:
+def space_dict(definition: SearchDefinition | None = None) -> dict:
     """The search space as recorded with the study."""
-    return {d.name: d.as_dict() for d in config.STAGE1_SPACE}
+    return {d.name: d.as_dict() for d in _d(definition).space}
 
 
-def suggest(trial: optuna.Trial) -> dict:
+def suggest(trial: optuna.Trial, definition: SearchDefinition | None = None) -> dict:
     """Sample one configuration's settings."""
     out = {}
-    for d in config.STAGE1_SPACE:
+    for d in _d(definition).space:
         if d.kind == "int":
             out[d.name] = trial.suggest_int(d.name, int(d.low), int(d.high), log=d.log)
         elif d.kind == "float":
@@ -74,19 +127,20 @@ def _to_catboost(settings: dict) -> dict:
     return out
 
 
-def params_of(trial: FrozenTrial) -> dict | None:
-    """CatBoost settings for a configuration; ``None`` for the defaults."""
+def params_of(trial: FrozenTrial, definition: SearchDefinition | None = None):
+    """Model settings for a configuration (CatBoost: ``None`` for the defaults)."""
+    d = _d(definition)
     if trial.user_attrs.get("role") == "defaults":
-        return None
-    return _to_catboost(trial.params)
+        return d.to_model(None)
+    return d.to_model(dict(trial.params))
 
 
 # --- fingerprint and opening ------------------------------------------------------
 
 
-def _code_hash() -> str:
+def _code_hash(definition: SearchDefinition | None = None) -> str:
     files = sorted((config.ROOT / "src" / "mouse_seizure").rglob("*.py"))
-    files.append(config.ROOT / "experiments" / "catboost_search.py")
+    files.append(config.ROOT / _d(definition).script)
     h = hashlib.sha256()
     for f in files:
         if f.is_file():
@@ -95,40 +149,50 @@ def _code_hash() -> str:
     return h.hexdigest()
 
 
-def fingerprint(manifest: dict) -> tuple[str, dict]:
+def fingerprint(
+    manifest: dict, definition: SearchDefinition | None = None
+) -> tuple[str, dict]:
     """Hash of everything that decides the search's results, and the items hashed (R7).
 
     "Code" is the content of the code that decides results, not the git commit, so a
     commit that only touches docs does not block resuming.
     """
+    d = _d(definition)
     items = {
-        "code": _code_hash(),
+        "code": _code_hash(d),
         "cache_key": manifest["cache_key"],
-        **config.stage1_settings(),
+        **d.settings(),
     }
     items = json.loads(json.dumps(items, sort_keys=True, default=str))  # as stored
     digest = hashlib.sha256(json.dumps(items, sort_keys=True).encode()).hexdigest()
     return digest, items
 
 
-def _storage_url() -> str:
+def _storage_url(b: config.Stage1Params) -> str:
     config.OPTUNA_DIR.mkdir(parents=True, exist_ok=True)
-    return f"sqlite:///{config.OPTUNA_DIR / (config.STAGE1.study_name + '.db')}"
+    return f"sqlite:///{config.OPTUNA_DIR / (b.study_name + '.db')}"
 
 
-def _sampler() -> optuna.samplers.BaseSampler:
-    return optuna.samplers.TPESampler(seed=config.STAGE1.sampler_seed)
+def _sampler(b: config.Stage1Params, n_trials: int = 0) -> optuna.samplers.BaseSampler:
+    """TPE seeded by the search's seed plus the configurations already in the study, so a
+    resumed chunk continues deterministically instead of replaying earlier random draws
+    (006 research R8)."""
+    return optuna.samplers.TPESampler(seed=b.sampler_seed + n_trials)
 
 
-def _pruner() -> optuna.pruners.BasePruner:
+def _pruner(b: config.Stage1Params) -> optuna.pruners.BasePruner:
     return optuna.pruners.MedianPruner(
-        n_startup_trials=config.STAGE1.prune_n_startup,
-        n_warmup_steps=config.STAGE1.prune_at_fold - 1,
+        n_startup_trials=b.prune_n_startup,
+        n_warmup_steps=b.prune_at_fold - 1,
     )
 
 
 def open_search(
-    manifest: dict, folds: list[GroupFold], *, create: bool = True
+    manifest: dict,
+    folds: list[GroupFold],
+    *,
+    create: bool = True,
+    definition: SearchDefinition | None = None,
 ) -> optuna.Study:
     """Create the study, or load it and check it may be resumed.
 
@@ -138,13 +202,15 @@ def open_search(
     With ``create=False`` the study is opened read-only: it must exist, the fingerprint
     is still checked, and nothing is changed (used by the final runs).
     """
-    url = _storage_url()
-    name = config.STAGE1.study_name
-    digest, items = fingerprint(manifest)
+    d = _d(definition)
+    b = d.budget
+    url = _storage_url(b)
+    name = b.study_name
+    digest, items = fingerprint(manifest, d)
 
     if name in optuna.get_all_study_names(storage=url):
         study = optuna.load_study(
-            study_name=name, storage=url, sampler=_sampler(), pruner=_pruner()
+            study_name=name, storage=url, sampler=_sampler(b), pruner=_pruner(b)
         )
         if study.user_attrs.get("fingerprint") != digest:
             stored = study.user_attrs.get("fingerprint_items", {})
@@ -156,6 +222,7 @@ def open_search(
                 "it cannot be resumed. Start a new search (move or delete "
                 f"{config.OPTUNA_DIR / (name + '.db')})."
             )
+        study.sampler = _sampler(b, len(study.trials))
         if create:
             _mark_interrupted(study)
             _ensure_defaults(study)
@@ -167,15 +234,15 @@ def open_search(
         study_name=name,
         storage=url,
         direction="maximize",
-        sampler=_sampler(),
-        pruner=_pruner(),
+        sampler=_sampler(b),
+        pruner=_pruner(b),
     )
-    s = config.STAGE1
+    s = b
     for key, value in {
         "fingerprint": digest,
         "fingerprint_items": items,
         "folds": [list(f.held_out) for f in folds],
-        "space": space_dict(),
+        "space": space_dict(d),
         "budget": {
             "max_configurations": s.max_configurations,
             "max_hours": s.max_hours,
@@ -259,8 +326,9 @@ class Budget:
     """``cap`` or ``time_cap`` when no further configuration may start."""
 
 
-def budget(study: optuna.Study) -> Budget:
+def budget(study: optuna.Study, definition: SearchDefinition | None = None) -> Budget:
     """What the search has used, from the study alone (data-model Configuration rules)."""
+    cap = _d(definition).budget
     trials = study.get_trials(deepcopy=False)
     counts = {s: 0 for s in ("complete", "pruned", "failed", "interrupted")}
     for t in trials:
@@ -270,9 +338,9 @@ def budget(study: optuna.Study) -> Budget:
     used = counts["complete"] + counts["pruned"] + counts["failed"]
     hours = sum(_seconds(t) for t in trials) / 3600
     reason = None
-    if used >= config.STAGE1.max_configurations:
+    if used >= cap.max_configurations:
         reason = "cap"
-    elif hours >= config.STAGE1.max_hours:
+    elif hours >= cap.max_hours:
         reason = "time_cap"
     return Budget(
         configurations_used=used,
@@ -286,14 +354,17 @@ def budget(study: optuna.Study) -> Budget:
     )
 
 
-def finals_ready(study: optuna.Study) -> tuple[bool, str]:
+def finals_ready(
+    study: optuna.Study, definition: SearchDefinition | None = None
+) -> tuple[bool, str]:
     """True once no configuration may start and at least one completed (research R10)."""
-    b = budget(study)
+    cap = _d(definition).budget
+    b = budget(study, definition)
     if b.may_start:
         return False, (
             f"the search can still start configurations "
-            f"({b.configurations_used}/{config.STAGE1.max_configurations} used, "
-            f"{b.hours_used:.1f}/{config.STAGE1.max_hours:g} h)"
+            f"({b.configurations_used}/{cap.max_configurations} used, "
+            f"{b.hours_used:.1f}/{cap.max_hours:g} h)"
         )
     if b.n_complete == 0:
         return False, "the budget is spent and no configuration completed"
@@ -336,25 +407,38 @@ def evaluate(
     return auprc
 
 
-def _objective(evaluate_fn: EvaluateFn) -> Callable[[optuna.Trial], float]:
+def _objective(
+    evaluate_fn: EvaluateFn, definition: SearchDefinition | None = None
+) -> Callable[[optuna.Trial], float]:
+    d = _d(definition)
+
     def objective(trial: optuna.Trial) -> float:
         if trial.user_attrs.get("role") == "defaults":
-            params = None
+            params = d.to_model(None)
         else:
             trial.set_user_attr("role", "search")
-            params = _to_catboost(suggest(trial))
+            params = d.to_model(suggest(trial, d))
         fold_seconds: list[float] = []
         rates: list[float] = []
 
-        def report(i: int, auprc: dict[str, float], seconds: float, lr: float) -> bool:
+        def report(
+            i: int,
+            auprc: dict[str, float],
+            seconds: float,
+            lr: float | None,
+            extra: dict | None = None,
+        ) -> bool:
             for animal, value in auprc.items():
                 trial.set_user_attr(f"auprc_{animal}", value)
             fold_seconds.append(seconds)
-            rates.append(lr)
             trial.set_user_attr("fold_seconds", fold_seconds)
-            trial.set_user_attr("learning_rate_resolved", rates)
+            if lr is not None:
+                rates.append(lr)
+                trial.set_user_attr("learning_rate_resolved", rates)
+            for key, value in (extra or {}).items():
+                trial.set_user_attr(key, value)
             trial.report(float(np.mean(list(auprc.values()))), i)
-            return i == config.STAGE1.prune_at_fold - 1 and trial.should_prune()
+            return i == d.budget.prune_at_fold - 1 and trial.should_prune()
 
         try:
             auprc = evaluate_fn(params, report)
@@ -385,6 +469,7 @@ def run_chunk(
     on_end: Callable[[FrozenTrial], None] | None = None,
     clock: Callable[[], float] = time.monotonic,
     limit: int | None = None,
+    definition: SearchDefinition | None = None,
 ) -> ChunkResult:
     """Run configurations one at a time until a budget or the chunk limit stops it.
 
@@ -392,14 +477,15 @@ def run_chunk(
     one configuration's duration. ``limit`` (most configurations in this chunk) is for
     tests and smoke runs.
     """
+    d = _d(definition)
     start = clock()
     ran: list[int] = []
-    objective = _objective(evaluate_fn)
+    objective = _objective(evaluate_fn, d)
     while True:
-        b = budget(study)
+        b = budget(study, d)
         if not b.may_start:
             return ChunkResult(b.reason or "cap", ran)
-        if (clock() - start) / 3600 >= config.STAGE1.chunk_hours:
+        if (clock() - start) / 3600 >= d.budget.chunk_hours:
             return ChunkResult("chunk_limit", ran)
         if limit is not None and len(ran) >= limit:
             return ChunkResult("limit", ran)
@@ -419,21 +505,50 @@ def top(study: optuna.Study, n: int) -> list[FrozenTrial]:
     return sorted(complete, key=lambda t: (-t.value, t.number))[:n]
 
 
-def settings_used(t: FrozenTrial) -> dict:
-    """The searched settings a configuration ran with; defaults filled in for config 0."""
+def settings_used(t: FrozenTrial, definition: SearchDefinition | None = None) -> dict:
+    """The searched settings a configuration ran with; defaults filled in for config 0.
+
+    Derived columns of the definition (``extra_columns``) follow the searched settings.
+    """
+    d = _d(definition)
     if t.user_attrs.get("role") == "defaults":
-        rates = t.user_attrs.get("learning_rate_resolved", [])
-        overrides = {k: v for k, v in config.CATBOOST.items() if k in DEFAULT_SETTINGS}
-        return {
-            **DEFAULT_SETTINGS,
-            **overrides,
-            "learning_rate": float(np.mean(rates)) if rates else None,
-        }
-    return {name: t.params.get(name) for name in SETTING_NAMES}
+        used = d.defaults_used(t)
+    else:
+        used = {name: t.params.get(name) for name in d.setting_names}
+    for name, derive in d.extra_columns.items():
+        used[name] = derive(used)
+    return used
 
 
-def configurations_table(study: optuna.Study) -> pl.DataFrame:
+def _catboost_defaults_used(t: FrozenTrial) -> dict:
+    """CatBoost's defaults, with the learning rate it resolved per fold (research R5)."""
+    rates = t.user_attrs.get("learning_rate_resolved", [])
+    overrides = {k: v for k, v in config.CATBOOST.items() if k in DEFAULT_SETTINGS}
+    return {
+        **DEFAULT_SETTINGS,
+        **overrides,
+        "learning_rate": float(np.mean(rates)) if rates else None,
+    }
+
+
+def _column_type(dim: config.SearchDim) -> pl.DataType:
+    if dim.kind == "int":
+        return pl.Int64
+    if dim.kind == "float":
+        return pl.Float64
+    if all(isinstance(c, int) and not isinstance(c, bool) for c in dim.choices):
+        return pl.Int64
+    if all(isinstance(c, float) for c in dim.choices):
+        return pl.Float64
+    return pl.String
+
+
+def configurations_table(
+    study: optuna.Study, definition: SearchDefinition | None = None
+) -> pl.DataFrame:
     """One row per configuration (data-model "Configurations table")."""
+    d = _d(definition)
+    names = (*d.setting_names, *d.extra_columns)
     animals = sorted(a for pair in study.user_attrs.get("folds", []) for a in pair)
     ranked = {t.number: i + 1 for i, t in enumerate(top(study, len(study.trials)))}
     rows = []
@@ -441,7 +556,7 @@ def configurations_table(study: optuna.Study) -> pl.DataFrame:
         s = status(t)
         if s in ("waiting", "running"):
             continue
-        used = settings_used(t)
+        used = settings_used(t, d)
         rows.append(
             {
                 "configuration": t.number,
@@ -450,7 +565,7 @@ def configurations_table(study: optuna.Study) -> pl.DataFrame:
                 "score": t.value if s == "complete" else None,
                 "rank": ranked.get(t.number),
                 **{f"auprc_{a}": t.user_attrs.get(f"auprc_{a}") for a in animals},
-                **{name: used.get(name) for name in SETTING_NAMES},
+                **{name: used.get(name) for name in names},
                 "seconds": _seconds(t),
                 "fail_reason": t.user_attrs.get("fail_reason"),
             }
@@ -462,13 +577,8 @@ def configurations_table(study: optuna.Study) -> pl.DataFrame:
         "score": pl.Float64,
         "rank": pl.Int64,
         **{f"auprc_{a}": pl.Float64 for a in animals},
-        "depth": pl.Int64,
-        "learning_rate": pl.Float64,
-        "iterations": pl.Int64,
-        "l2_leaf_reg": pl.Float64,
-        "random_strength": pl.Float64,
-        "subsample": pl.Float64,
-        "auto_class_weights": pl.String,
+        **{dim.name: _column_type(dim) for dim in d.space},
+        **{name: pl.Int64 for name in d.extra_columns},
         "seconds": pl.Float64,
         "fail_reason": pl.String,
     }

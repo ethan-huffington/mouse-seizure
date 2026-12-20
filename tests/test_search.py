@@ -269,6 +269,17 @@ def test_resume_marks_interrupted_and_reenqueues_defaults(optuna_dir) -> None:
     assert search.budget(study).configurations_used == 2
 
 
+def test_resumed_chunk_does_not_replay_random_draws(optuna_dir) -> None:
+    study = search.open_search(MANIFEST, FOLDS)
+    search.run_chunk(study, _stub([0.6, 0.5]), limit=2)  # defaults + one random draw
+    del study
+
+    study = search.open_search(MANIFEST, FOLDS)
+    search.run_chunk(study, _stub([0.4]), limit=1)
+    first, resumed = study.get_trials()[1], study.get_trials()[2]
+    assert resumed.params != first.params
+
+
 def test_failure_is_recorded_and_search_continues(optuna_dir) -> None:
     study = search.open_search(MANIFEST, FOLDS)
     search.run_chunk(study, _stub([0.6, RuntimeError("boom"), 0.5]), limit=3)
