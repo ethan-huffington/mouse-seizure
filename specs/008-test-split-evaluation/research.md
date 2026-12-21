@@ -162,6 +162,11 @@ That is 34 min in all, about 25 min of it on the U-Net (U-Net total now about 23
 The run's 8 refits on 8 animals therefore take about 1.5 h: about 56 min of U-Net time,
 which would bring the U-Net total to about 24.3 h if counted against the search budget.
 
+**Run** (2026-12-21, summary `26b2f652…`): 74.7 min in all, 0.94 h of it U-Net refits
+and prediction. The U-Net total is about 24.3 h (22.9 h development logged in MLflow, about
+0.4 h rehearsal, 0.94 h test split). The owner confirmed before the run that the 24 h
+budget is not a hard limit and may be exceeded.
+
 
 **Estimate** (from development timings):
 

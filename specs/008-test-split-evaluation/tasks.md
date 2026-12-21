@@ -74,19 +74,19 @@ compute accounting) and commits the code and the file.
 - [X] T014 [P] [US1] An end-to-end test of `run`'s core on synthetic recordings with a
   stub fitter, in `tests/test_final.py`. It checks run-record artifacts, no burden
   metrics, and that a second call refuses.
-- [ ] T015 [US1] After the owner's confirmation, run
+- [X] T015 [US1] After the owner's confirmation, run
   `caffeinate -s uv run python experiments/final_evaluation.py run` once. Then rerun it
   to show the refusal (SC-002, SC-004, SC-007).
 
 ## Phase 6: US5 and polish (P2)
 
-- [ ] T016 [US5] Add a README test-split section, with results, run IDs, comparisons
+- [X] T016 [US5] Add a README test-split section, with results, run IDs, comparisons
   labelled reporting only, the benchmark citation, v1's result and the re-evaluation
   statement. Add the `final_evaluation.py` commands. Update the status line in
   `docs/metrics.html` (SC-005, SC-008).
-- [ ] T017 MLflow check: every README number is in `test-split`, no burden metrics are
+- [X] T017 MLflow check: every README number is in `test-split`, no burden metrics are
   logged, and the pre-registration hash on the run equals the committed file.
-- [ ] T018 Run `ruff check --fix && ruff format` and `uv run pytest`.
+- [X] T018 Run `ruff check --fix && ruff format` and `uv run pytest`.
 
 ## Dependencies
 

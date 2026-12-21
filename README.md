@@ -33,6 +33,10 @@ uv run python experiments/unet_finals.py --dry-run           # finals cost estim
 caffeinate -s uv run python experiments/unet_finals.py       # U-Net top 3: full LOAO each
 caffeinate -s uv run python experiments/unet_stage2.py       # U-Net stage-2 search (about 2 h); --force, --rescore as for CatBoost
 uv run python experiments/check_stage2.py catboost           # CatBoost stage 2 re-scores identically; also: nested SUMMARY_RUN
+uv run python experiments/final_evaluation.py preregister    # write the pre-registration file (commit it before run)
+caffeinate -s uv run python experiments/final_evaluation.py rehearse  # refit-predict-score on train_M1; must reproduce LOAO
+caffeinate -s uv run python experiments/final_evaluation.py run       # the test split, once (about 75 min); refuses a rerun
+uv run python experiments/final_evaluation.py show           # print the logged test-split result
 uv run mlflow ui --backend-store-uri sqlite:///artifacts/mlflow/mlflow.db
 ```
 
@@ -262,6 +266,82 @@ different rows.
 
 Every difference is inside the noise. The U-Net's lead at threshold 0.5 (+0.054 event F1)
 came from the threshold.
+
+## Test split
+
+The frozen pipelines were evaluated once on the official test split: 10 animals, one
+recording each, 61.5 h, 1,882 annotated events. Each model was refit on all 8 training
+animals with its frozen recipe, then scored on the test animals; nothing was chosen after
+the split was opened. **v2 re-evaluates a split that v1 had already used once** (below), so
+it is not a first look. To guard against choices made after seeing it:
+
+- **Pre-registration.** Every frozen choice is listed in
+  [specs/008-test-split-evaluation/preregistration.json](specs/008-test-split-evaluation/preregistration.json)
+  (hash `ca2ff05b…`), which was committed before the run. The run refuses if the file is
+  missing, uncommitted, edited or different from the live definitions. It also refuses if
+  a test-split evaluation already exists, and a second run did refuse.
+- **Rehearsal.** The same refit, predict and score path, run on training fold `train_M1`
+  (7 animals in, 1 out), reproduced the logged LOAO trace bit for bit, along with its nested
+  and provisional metrics. It reads no test data.
+
+Results are in the MLflow experiment `test-split`. The summary run is
+`26b2f6522e6149a38d6b2949080aee41` (74.7 min). In the table below, test numbers are means ±
+SD over the 10 test animals. Development numbers are nested LOAO means over the 8 training
+animals; they are selected maxima.
+
+| pipeline (seed 0, frozen setting) | run | | event sens | FA/h | event F1 | event precision | sample F1 | sample precision | sample recall | κ | AUPRC |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| **U-Net c27** | `e589f998…` | test | **0.958 ± 0.025** | **4.4 ± 1.5** | 0.909 ± 0.035 | 0.868 | 0.745 | 0.603 | 0.983 | 0.730 | 0.975 |
+| | | development | 0.884 ± 0.107 | 3.4 ± 3.3 | 0.856 | 0.854 | 0.785 | 0.751 | 0.850 | 0.776 | 0.877 |
+| **CatBoost c26** | `ca3a45c6…` | test | **0.906 ± 0.085** | **23.9 ± 10.1** | 0.680 ± 0.145 | 0.559 | 0.438 | 0.299 | 0.956 | 0.397 | 0.834 |
+| | | development | 0.901 ± 0.077 | 3.7 ± 3.3 | 0.858 | 0.838 | 0.773 | 0.724 | 0.851 | 0.764 | 0.760 |
+| U-Net untuned | `ccfe4efc…` | test | 0.974 ± 0.023 | 4.0 ± 1.3 | 0.925 ± 0.025 | 0.882 | 0.867 | 0.785 | 0.972 | 0.860 | 0.967 |
+| CatBoost untuned | `a38fd61a…` | test | 0.896 ± 0.072 | 19.8 ± 9.6 | 0.709 ± 0.133 | 0.604 | 0.504 | 0.364 | 0.940 | 0.471 | 0.702 |
+| U-Net c27, provisional setting | `a0ce2b08…` | test | 0.995 ± 0.009 | 12.0 ± 3.1 | 0.832 ± 0.054 | 0.718 | 0.778 | 0.645 | 0.994 | 0.766 | 0.975 |
+| CatBoost c26, provisional setting | `5950fa96…` | test | 0.979 ± 0.033 | 69.5 ± 25.8 | 0.484 ± 0.151 | 0.334 | 0.570 | 0.430 | 0.946 | 0.543 | 0.834 |
+
+Burden and count error are not reported on the test split, because its annotations are
+cropped (Principle VI). AUPRC compares models only within a family, because the two
+families compute it on different rows. Every comparison below is a paired signed-rank test
+across the 10 test animals. It is reporting only: nothing is chosen from it.
+
+- **U-Net against CatBoost.** The U-Net is better on every metric (all p ≤ 0.016). It raises
+  event F1 by 0.230, cuts false alarms by 19.6 per hour and raises sensitivity by 0.051. In
+  development the two were tied (event F1 p = 0.95).
+- **Development against test.** The U-Net held up: event F1 0.856 → 0.909, false alarms
+  3.4 → 4.4 per hour. CatBoost's false alarms rose from 3.7 to 23.9 per hour, while its
+  sensitivity stayed the same. Nine of 10 test animals have 15–40 false alarms per hour;
+  `test_M2` has 3.8. This is the same direction as v1's feature-pipeline result on this
+  split, but smaller. These runs do not establish the cause.
+- **Tuning (chosen against untuned, each at its own frozen setting).** "Tuning bought
+  nothing at event level" holds on the test animals, and here the untuned models are
+  slightly better.
+  - *U-Net:* the untuned model has higher event F1 (by 0.015, p = 0.049) and sensitivity
+    (by 0.016, p = 0.012). False alarms are equal (p = 0.43). The untuned model is clearly
+    better at sample level: sample F1 0.867 against 0.745, κ 0.860 against 0.730 (both
+    p = 0.002).
+  - *CatBoost:* the tuned model has 4.1 more false alarms per hour and 0.029 lower event F1
+    (both p = 0.002). It has higher AUPRC (0.834 against 0.702, p = 0.002).
+- **Post-processing (frozen against provisional).** The frozen setting cut the U-Net's false
+  alarms from 12.0 to 4.4 per hour and raised its event F1 by 0.078. For CatBoost it cut
+  false alarms from 69.5 to 23.9 per hour and raised event F1 by 0.196. In both families it
+  costs sensitivity (0.037 for the U-Net, 0.073 for CatBoost) and sample F1, all p ≤ 0.004.
+  On unseen animals the event-F1 gain is larger than in development, where the U-Net's
+  gain was inside the noise.
+- **Seed spread** (seeds 0–2, refit with the same recipe; seed 0 is the result). For the
+  U-Net c27, event F1 runs 0.898–0.929 and false alarms 3.2–5.1 per hour, so the U-Net
+  against untuned gap in event F1 is within seed variation. For CatBoost c26, event F1 runs
+  0.669–0.680 and false alarms 23.9–24.5 per hour.
+- **Published benchmark** (arXiv:2601.00459, as cited by v1; cited, not re-run). AugUNet1D
+  reports sample F1 0.90, precision 0.91 and recall 0.90 on this split; Twin Peaks reports
+  precision 0.67 and recall 0.81. The U-Net c27 has sample F1 0.745 (precision 0.603,
+  recall 0.983), and the untuned U-Net 0.867. The scoring may differ from the paper's.
+- **v1 on this split** (v1's pipelines and scoring, context only). v1's U-Net reached event
+  F1 0.912 at 5.4 false alarms per hour. Its feature pipeline collapsed to 0.622 at 36.3
+  per hour, which v1 attributed to a shift in high-frequency features.
+- **Compute.** The U-Net refits took 0.94 h. With 22.9 h of development and about 0.4 h of
+  rehearsal, the U-Net total is about 24.3 h, slightly over the 24 h budget; the owner
+  allowed this.
 
 ## Scoring
 
