@@ -22,9 +22,11 @@ import itertools
 import json
 import math
 from collections.abc import Callable, Mapping
+from dataclasses import dataclass
 
 import numpy as np
 import polars as pl
+from mlflow.tracking import MlflowClient
 from scipy.stats import wilcoxon
 
 from mouse_seizure import config, loao, tracking
@@ -53,7 +55,86 @@ RULE = (
     "nested event F1 and a paired signed-rank test against configuration 26 gives "
     "p < 0.05. If several candidates qualify, the one with the highest mean goes forward."
 )
-"""FR-013, as decided by the owner on 2026-12-18."""
+"""FR-013, as decided by the owner on 2026-12-18. ``rule_text()`` produces it for any
+reference; for CatBoost it returns exactly this string."""
+CONTRAST_METRICS = (
+    *REPORTED,
+    "event_precision",
+    "sample_f1",
+    "sample_precision",
+    "sample_recall",
+    "cohen_kappa",
+)
+"""Metrics of the cross-model comparison (007 FR-015): every reported metric that both
+families compute on the same footing. AUPRC is not one: 0.1 s bins against 2 s windows."""
+
+
+# --- what differs between model families (007 research R2) ---------------------------
+
+
+@dataclass(frozen=True)
+class Stage2Definition:
+    """Everything one family's stage 2 needs beyond the shared machinery (007 data-model
+    "Stage2Definition")."""
+
+    params: config.Stage2Params
+    candidates: tuple[config.Candidate, ...]
+    feature: str
+    contrasts: tuple[tuple[str, str, str], ...] = ()
+    """Extra nested-versus-nested comparisons: (label, candidate a, candidate b)."""
+    cross_model: str | None = None
+    """The other family's stage-2 summary run, compared with the chosen pipeline."""
+
+    def __post_init__(self) -> None:
+        names = [c.name for c in self.candidates]
+        if self.params.reference not in names:
+            raise ValueError(f"reference {self.params.reference!r} is not a candidate")
+        for label, a, b in self.contrasts:
+            if a not in names or b not in names:
+                raise ValueError(f"contrast {label!r} names a non-candidate")
+        if sum(c.configuration is None for c in self.candidates) != 1:
+            raise ValueError("exactly one candidate must be the untuned run")
+        ranks = [c.auprc_rank for c in self.candidates if c.configuration is not None]
+        if len(set(ranks)) != len(ranks):
+            raise ValueError("tuned candidates need distinct AUPRC ranks")
+
+
+def catboost_definition() -> Stage2Definition:
+    """Feature 004's stage 2, read from ``config`` at call time."""
+    return Stage2Definition(
+        params=config.STAGE2,
+        candidates=config.CANDIDATES,
+        feature="004-catboost-stage2-search",
+        contrasts=(("class_weights", "c26", "c21"),),
+    )
+
+
+def unet_definition() -> Stage2Definition:
+    """Feature 007's stage 2: the U-Net candidates, the same grid and cap, configuration
+    27 as the reference, compared with CatBoost's chosen pipeline."""
+    return Stage2Definition(
+        params=config.UNET_STAGE2,
+        candidates=config.UNET_CANDIDATES,
+        feature="007-unet-stage2-search",
+        cross_model=config.CATBOOST_STAGE2_SUMMARY,
+    )
+
+
+def rule_text(
+    candidates: tuple[config.Candidate, ...] | None = None,
+    params: config.Stage2Params | None = None,
+) -> str:
+    """The selection rule (004 FR-013, 007 FR-010) for the given reference."""
+    cands = candidates or config.CANDIDATES
+    p = params or config.STAGE2
+    ref = next(c for c in cands if c.name == p.reference)
+    n = ref.configuration
+    return (
+        f"Configuration {n} ({ref.name}) goes forward unless another candidate has a "
+        "higher mean nested event F1 and a paired signed-rank test against "
+        f"configuration {n} gives p < {p.alpha:g}. If several candidates qualify, the "
+        "one with the highest mean goes forward."
+    )
 
 
 # --- the grid (research R4) ----------------------------------------------------------
@@ -223,6 +304,21 @@ def load_candidate(candidate: config.Candidate, recordings: list) -> pl.DataFram
     return traces
 
 
+def candidate_window_s(candidate: config.Candidate) -> float:
+    """The candidate's trace row width (007 research R1): its run's ``trace_window_s``;
+    for a CatBoost run without one, ``config.WINDOW_S`` (every CatBoost run predates the
+    param); a U-Net run without one is refused."""
+    params = MlflowClient().get_run(candidate.run_id).data.params
+    if "trace_window_s" in params:
+        return float(params["trace_window_s"])
+    if candidate.model == "catboost":
+        return config.WINDOW_S
+    raise ValueError(
+        f"run {candidate.run_id} ({candidate.name}, {candidate.model}) records no "
+        "trace_window_s; refusing to guess its trace width"
+    )
+
+
 def _by_recording(traces: pl.DataFrame) -> dict[str, pl.DataFrame]:
     return {
         key[0]: part.sort("start_s")
@@ -242,6 +338,8 @@ def score_table(
     recordings: list,
     grid: list[PostProcessing],
     progress: Callable[[int, int], None] | None = None,
+    *,
+    window_s: float = config.WINDOW_S,
 ) -> pl.DataFrame:
     """Every setting scored on every animal (data-model "Score table").
 
@@ -250,7 +348,8 @@ def score_table(
     report for that animal under that setting. Each recording's grid trace and smoothed
     traces are computed once, and the hysteresis mask once per (smoothing, onset,
     continuation), reused for every (merge gap, minimum duration) pair (research R6).
-    ``progress(done, total)`` is called after each hysteresis group.
+    ``progress(done, total)`` is called after each hysteresis group. ``window_s`` is the
+    trace's row width (``candidate_window_s``; 007 research R1).
     """
     usable = _usable(recordings)
     parts = _by_recording(traces)
@@ -259,6 +358,7 @@ def score_table(
             parts[r.recording_id]["start_s"].to_numpy(),
             parts[r.recording_id]["probability"].to_numpy(),
             r.duration_s,
+            window_s,
         )
         for r in usable
     }
@@ -487,6 +587,8 @@ def nested_result(
     recordings: list,
     choices: pl.DataFrame,
     grid: list[PostProcessing],
+    *,
+    window_s: float = config.WINDOW_S,
 ) -> loao.CVResult:
     """Each evaluation animal's full metrics under its fold choice, with no traces.
 
@@ -507,7 +609,9 @@ def nested_result(
         for rec in (r for r in usable if r.animal_id == animal):
             t = parts[rec.recording_id]
             p = t["probability"].to_numpy()
-            pred = form_events(t["start_s"].to_numpy(), p, rec.duration_s, setting)
+            pred = form_events(
+                t["start_s"].to_numpy(), p, rec.duration_s, setting, window_s
+            )
             counts.append(score_recording(rec.events, pred, rec.duration_s))
             labels.append(t["label"].to_numpy())
             probs.append(p)
@@ -655,6 +759,7 @@ def select_pipeline(
     frozen: dict[str, dict] | None = None,
     candidates: tuple[config.Candidate, ...] | None = None,
     params: config.Stage2Params | None = None,
+    rule: str | None = None,
 ) -> dict:
     """Apply FR-013 to the candidates' nested per-animal results (data-model "Selection").
 
@@ -697,7 +802,7 @@ def select_pipeline(
     )
     untuned = _untuned(cands)
     return {
-        "rule": RULE,
+        "rule": rule or rule_text(cands, p),
         "reference": ref,
         "alpha": p.alpha,
         "candidates": rows,
@@ -747,17 +852,23 @@ def comparisons(
     nested: dict[str, pl.DataFrame],
     selection: dict,
     candidates: tuple[config.Candidate, ...] | None = None,
+    contrasts: tuple[tuple[str, str, str], ...] | None = None,
 ) -> pl.DataFrame:
-    """Every paired comparison (data-model "Comparison"), on the five REPORTED metrics."""
+    """Every paired comparison (data-model "Comparison"), on the five REPORTED metrics.
+
+    ``contrasts`` are extra (label, a, b) nested comparisons; None means feature 004's
+    class-weights contrast (the reference against the tuned unweighted candidate)."""
     cands = candidates or config.CANDIDATES
     alpha = selection["alpha"]
     ref, untuned = selection["reference"], _untuned(cands)
     model = _model_side(selection, cands)
-    unweighted = next(
-        c.name
-        for c in cands
-        if c.configuration is not None and c.class_weights == "None"
-    )
+    if contrasts is None:
+        unweighted = next(
+            c.name
+            for c in cands
+            if c.configuration is not None and c.class_weights == "None"
+        )
+        contrasts = (("class_weights", ref, unweighted),)
     frames = {"nested": nested, "provisional": provisional}
 
     pairs: list[tuple[str, str, str]] = []
@@ -769,7 +880,8 @@ def comparisons(
         ("model:provisional", f"{model}/provisional", f"{untuned}/provisional")
     )
     pairs.append(("model:nested", f"{model}/nested", f"{untuned}/nested"))
-    pairs.append(("class_weights", f"{ref}/nested", f"{unweighted}/nested"))
+    for label, a, b in contrasts:
+        pairs.append((label, f"{a}/nested", f"{b}/nested"))
     for c in cands:
         if c.name != ref:
             pairs.append((f"selection:{c.name}", f"{c.name}/nested", f"{ref}/nested"))
@@ -830,4 +942,73 @@ def two_by_two(
                 row[f"{m}_mean"] = float(values.mean())
                 row[f"{m}_sd"] = float(values.std(ddof=1))
             rows.append(row)
+    return pl.DataFrame(rows)
+
+
+def rankings_table(
+    nested: dict[str, pl.DataFrame],
+    candidates: tuple[config.Candidate, ...] | None = None,
+) -> pl.DataFrame:
+    """The tuned candidates' AUPRC rank beside their nested event-F1 rank (004 FR-017,
+    007 FR-014)."""
+    tuned = [
+        c for c in (candidates or config.CANDIDATES) if c.configuration is not None
+    ]
+    means = {c.name: float(nested[c.name]["event_f1"].mean()) for c in tuned}
+    order = sorted(means, key=lambda n: -means[n])
+    return pl.DataFrame(
+        {
+            "candidate": [c.name for c in tuned],
+            "configuration": [c.configuration for c in tuned],
+            "class_weights": [c.class_weights for c in tuned],
+            "search_auprc": [c.search_auprc for c in tuned],
+            "auprc_rank": [c.auprc_rank for c in tuned],
+            "mean_nested_event_f1": [means[c.name] for c in tuned],
+            "nested_rank": [order.index(c.name) + 1 for c in tuned],
+        }
+    )
+
+
+# --- cross-model comparison (007 research R4) ----------------------------------------
+
+
+def load_family_nested(summary_run_id: str) -> tuple[str, str, pl.DataFrame]:
+    """The chosen candidate of a stage-2 summary run: its name, its stage-2 run ID and its
+    nested per-animal table."""
+    client = MlflowClient()
+    run = client.get_run(summary_run_id)
+    selection = json.loads(
+        tracking.download_artifact(summary_run_id, "selection.json").read_text()
+    )
+    chosen = selection["chosen"]
+    run_id = run.data.params[f"stage2.{chosen}"]
+    per_animal = pl.read_parquet(
+        tracking.download_artifact(run_id, "per_animal_metrics.parquet")
+    )
+    return chosen, run_id, per_animal
+
+
+def cross_model(
+    a_label: str,
+    a_nested: pl.DataFrame,
+    b_label: str,
+    b_nested: pl.DataFrame,
+    alpha: float,
+) -> pl.DataFrame:
+    """Paired tests of two families' chosen pipelines, both nested, on
+    ``CONTRAST_METRICS`` (007 data-model "Cross-model row"). Reporting only."""
+    rows = []
+    for metric in CONTRAST_METRICS:
+        t = paired_test(_values(a_nested, metric), _values(b_nested, metric))
+        rows.append(
+            {
+                "comparison": "family:nested",
+                "metric": metric,
+                "a": a_label,
+                "b": b_label,
+                **t,
+                "inside_noise": t["p"] >= alpha,
+                "reporting_only": True,
+            }
+        )
     return pl.DataFrame(rows)

@@ -994,9 +994,203 @@
     </ul>
   </section>
 
+  <section>
+    <h2>Stage 2 for the U-Net</h2>
+    <p class="lede">
+      The U-Net gets the same stage 2: the same grid, the same bridge cap, the same nested
+      selection and the same kind of rule. Only its traces differ: one value per 0.1 s
+      instead of per 2 s window.
+    </p>
+
+    <h3>Four candidates</h3>
+    <ul>
+      <li><b>Configurations 27, 6 and 18</b>, the U-Net search's top 3 by AUPRC (feature
+        006), each with a full 8-fold run.</li>
+      <li><b>The untuned U-Net</b> (feature 005, seed 0), to measure what the stage-1
+        search bought once each model has its own threshold.</li>
+    </ul>
+    <p>
+      Events are formed from each trace at its own row width, read from the run (0.1 s
+      here; 2 s for CatBoost). Smoothing and durations are in seconds, so the 12,720
+      settings mean the same thing for both models. After this change, CatBoost's stage 2
+      re-scores identically: every fold choice, frozen setting and comparison.
+    </p>
+    <p>
+      <b>The rule, fixed on 2026-12-20 before any result:</b> configuration 27 (rank 1 by
+      AUPRC) goes forward unless another candidate has a higher mean nested event F1 and
+      a paired signed-rank test against configuration 27 gives p &lt; 0.05. If several
+      qualify, the highest mean wins.
+    </p>
+
+    <figure>
+      <div class="scroller">
+        <!-- figure:unet-stage2-threshold -->
+        <svg viewBox="0 0 740 380" role="img"
+             aria-label="U-Net stage 2: mean event F1 over 8 animals against onset threshold, best over the other post-processing parameters within the bridge cap, one line per candidate. peaks: c27 0.879 at onset 0.60, untuned 0.870 at 0.85 · chosen: c27, onset 0.60. Summary run 202624107f12418692eec3a87967f4a1.">
+          <text x="60.0" y="14" font-family="Archivo, sans-serif" font-size="14"
+                font-weight="600" fill="var(--ink)">Mean event F1 by onset threshold (best selectable setting; selected maxima)</text>
+          <text x="60.0" y="32" font-family="IBM Plex Mono, monospace" font-size="11.5" fill="var(--ink-2)">peaks: c27 0.879 at onset 0.60, untuned 0.870 at 0.85 · chosen: c27, onset 0.60</text>
+          <clipPath id="unet-stage2-plot"><rect x="60.0" y="46.0" width="584.0" height="284.0"></rect></clipPath>
+          <line x1="60.0" y1="330.0" x2="640.0" y2="330.0" stroke="currentColor" opacity="0.15"></line>
+<text x="52.0" y="334.0" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="10" fill="currentColor">0.70</text>
+          <line x1="60.0" y1="260.0" x2="640.0" y2="260.0" stroke="currentColor" opacity="0.15"></line>
+<text x="52.0" y="264.0" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="10" fill="currentColor">0.75</text>
+          <line x1="60.0" y1="190.0" x2="640.0" y2="190.0" stroke="currentColor" opacity="0.15"></line>
+<text x="52.0" y="194.0" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="10" fill="currentColor">0.80</text>
+          <line x1="60.0" y1="120.0" x2="640.0" y2="120.0" stroke="currentColor" opacity="0.15"></line>
+<text x="52.0" y="124.0" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="10" fill="currentColor">0.85</text>
+          <line x1="60.0" y1="50.0" x2="640.0" y2="50.0" stroke="currentColor" opacity="0.15"></line>
+<text x="52.0" y="54.0" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="10" fill="currentColor">0.90</text>
+          <text x="60.0" y="350.0" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="10" fill="currentColor">0.1</text>
+          <text x="124.4" y="350.0" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="10" fill="currentColor">0.2</text>
+          <text x="188.9" y="350.0" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="10" fill="currentColor">0.3</text>
+          <text x="253.3" y="350.0" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="10" fill="currentColor">0.4</text>
+          <text x="317.8" y="350.0" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="10" fill="currentColor">0.5</text>
+          <text x="382.2" y="350.0" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="10" fill="currentColor">0.6</text>
+          <text x="446.7" y="350.0" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="10" fill="currentColor">0.7</text>
+          <text x="511.1" y="350.0" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="10" fill="currentColor">0.8</text>
+          <text x="575.6" y="350.0" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="10" fill="currentColor">0.9</text>
+          <text x="640.0" y="350.0" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="10" fill="currentColor">1.0</text>
+          <line x1="317.8" y1="50.0" x2="317.8" y2="330.0" stroke="currentColor" stroke-dasharray="4 3" opacity="0.6"></line>
+<text x="322.8" y="324.0" font-family="IBM Plex Mono, monospace" font-size="10" fill="var(--ink-2)">provisional 0.5</text>
+          <polyline points="60.0,81.7 92.2,79.9 124.4,78.9 156.7,76.3 188.9,77.0 253.3,76.9 317.8,76.2 382.2,76.3 446.7,78.7 511.1,80.2 543.3,81.3 575.6,85.9 594.9,91.5 607.8,99.7 620.7,126.8 633.6,255.3" fill="none" stroke="currentColor" stroke-width="1.2" opacity="0.45" clip-path="url(#unet-stage2-plot)"></polyline>
+          <circle cx="317.8" cy="76.2" r="3.4" fill="currentColor" opacity="0.45"></circle>
+          <polyline points="60.0,102.7 92.2,99.5 124.4,96.7 156.7,95.3 188.9,94.3 253.3,93.8 317.8,82.4 382.2,80.3 446.7,79.9 511.1,79.8 543.3,78.4 575.6,80.2 594.9,84.2 607.8,92.7 620.7,115.1 633.6,221.6" fill="none" stroke="currentColor" stroke-width="1.2" opacity="0.45" clip-path="url(#unet-stage2-plot)"></polyline>
+          <circle cx="543.3" cy="78.4" r="3.4" fill="currentColor" opacity="0.45"></circle>
+          <polyline points="60.0,93.1 92.2,85.7 124.4,90.3 156.7,82.8 188.9,81.6 253.3,81.7 317.8,81.3 382.2,80.1 446.7,86.3 511.1,87.0 543.3,86.7 575.6,88.8 594.9,92.4 607.8,99.2 620.7,117.5 633.6,217.9" fill="none" stroke="var(--signal)" stroke-width="2" opacity="1" clip-path="url(#unet-stage2-plot)"></polyline>
+          <circle cx="382.2" cy="80.1" r="3.4" fill="var(--signal)" opacity="1"></circle>
+          <polyline points="60.0,148.3 92.2,123.7 124.4,111.9 156.7,104.5 188.9,99.5 253.3,94.1 317.8,93.9 382.2,93.1 446.7,91.8 511.1,93.5 543.3,91.6 575.6,91.7 594.9,94.5 607.8,98.4 620.7,101.8 633.6,131.6" fill="none" stroke="var(--ember)" stroke-width="2" opacity="1" clip-path="url(#unet-stage2-plot)"></polyline>
+          <circle cx="543.3" cy="91.6" r="3.4" fill="var(--ember)" opacity="1"></circle>
+          <text x="641.6" y="135.6" font-family="IBM Plex Mono, monospace" font-size="10.5" fill="var(--ember)" opacity="1">untuned</text>
+          <text x="641.6" y="221.9" font-family="IBM Plex Mono, monospace" font-size="10.5" fill="var(--signal)" opacity="1">c27</text>
+          <text x="641.6" y="233.9" font-family="IBM Plex Mono, monospace" font-size="10.5" fill="currentColor" opacity="0.45">c18</text>
+          <text x="641.6" y="259.3" font-family="IBM Plex Mono, monospace" font-size="10.5" fill="currentColor" opacity="0.45">c6</text>
+          <text x="350.0" y="372" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="10"
+                fill="var(--ink-3)">onset threshold</text>
+        </svg>
+        <!-- /figure:unet-stage2-threshold -->
+      </div>
+      <div class="legend">
+        <span style="--k: var(--signal)">configuration 27 (tuned reference)</span>
+        <span style="--k: var(--ember)">untuned U-Net</span>
+        <span style="--k: currentColor">configurations 6 and 18</span>
+      </div>
+      <figcaption>
+        Mean event F1 over the 8 animals against the onset threshold, for the U-Net's
+        candidates, built the same way as the CatBoost figure above: at each threshold,
+        the best value over the other parameters within the bridge cap. These are
+        selected maxima, not nested numbers.
+      </figcaption>
+    </figure>
+
+    <h3>Results</h3>
+    <p>
+      The four score tables took 123 minutes. In each, the provisional setting reproduced
+      the source run's logged event metrics exactly, and every one of the 32 fold choices
+      recomputes from its 7 training animals alone. Summary run
+      <code>202624107f12418692eec3a87967f4a1</code>. Columns as in the CatBoost table.
+    </p>
+    <div class="scroller">
+    <table class="plain">
+      <thead><tr><th>candidate</th><th>provisional<br>sens · FA/h · F1</th>
+        <th>nested stage 2<br>sens · FA/h · F1</th><th>nested<br>|count error|</th>
+        <th>frozen setting<br>onset/cont · smooth · gap · min</th>
+        <th>p vs c27</th><th>stage-2 run</th></tr></thead>
+      <tbody>
+        <tr><td><b>c27 (reference, chosen)</b></td><td>0.968 · 8.5 · 0.818</td><td><b>0.884 · 3.4 · 0.856</b></td><td>4.6</td>
+          <td>0.60/0.30 · 4 s · 1 s · 4 s</td><td>–</td><td><code>9ad7620c40074c9899151e0ecfa91e65</code></td></tr>
+        <tr><td>c6</td><td>0.969 · 7.7 · 0.830</td><td>0.888 · 3.5 · 0.858</td><td>4.5</td>
+          <td>0.50/0.30 · 4 s · 0.5 s · 4 s</td><td>0.95</td><td><code>b1f363419d2f4d8a983698c4b63df64d</code></td></tr>
+        <tr><td>c18</td><td>0.982 · 12.8 · 0.777</td><td>0.907 · 3.5 · 0.869</td><td>3.7</td>
+          <td>0.85/0.55 · 1 s · 2 s · 3 s</td><td>0.38</td><td><code>0be382b1222c40fc8220d179fc64643e</code></td></tr>
+        <tr><td>untuned</td><td>0.983 · 15.3 · 0.743</td><td>0.885 · 3.4 · 0.858</td><td>4.3</td>
+          <td>0.85/0.55 · 4 s · 2 s · 2 s</td><td>0.64</td><td><code>b42d9f747d3c49f2a12bff4761b34ee3</code></td></tr>
+      </tbody>
+    </table>
+    </div>
+    <ul>
+      <li><b>No candidate beats configuration 27, so it goes forward</b>, with onset 0.60,
+        continuation 0.30, 4 s smoothing, a 1 s merge gap and a 4 s minimum duration. Its
+        headlines: event sensitivity 0.884 ± 0.107 and 3.4 ± 3.3 false alarms per hour.
+        The four candidates land between 0.856 and 0.869 nested event F1; configuration
+        18 has the highest mean, at p&nbsp;=&nbsp;0.38.</li>
+      <li><b>Tuned post-processing removes most false alarms.</b> For configuration 27
+        they fall from 8.5 to 3.4 per hour in every animal (p&nbsp;=&nbsp;0.008), and
+        sensitivity falls from 0.97 to 0.88 (p&nbsp;=&nbsp;0.008). The event F1 gain,
+        +0.038, is inside the noise (p&nbsp;=&nbsp;0.20). For the untuned U-Net, whose
+        false alarms at 0.5 were higher, the gain is +0.116 (p&nbsp;=&nbsp;0.039).</li>
+      <li><b>The model effect, under tuned post-processing, is nil.</b> Configuration 27
+        against the untuned U-Net: −0.003 event F1 (p&nbsp;=&nbsp;0.64) and −0.07 false
+        alarms per hour (p&nbsp;=&nbsp;1.0). At threshold 0.5 the stage-1 search had raised
+        event F1 by 0.075 (p&nbsp;=&nbsp;0.008); stage 2 closes that gap. CatBoost showed
+        the same thing.</li>
+      <li><b>The top-3 check: orders differ, within the noise.</b> By nested event F1 the
+        three tuned models rank 18, 6, 27, against 27, 6, 18 by AUPRC. The spread is
+        0.013, and no difference reaches p &lt; 0.05.</li>
+      <li><b>Counting seizures:</b> each animal's count is off by about 4.6 per hour for
+        configuration 27, down from 8.4 at threshold 0.5 (p&nbsp;=&nbsp;0.11, inside the
+        noise). Animal M8 is hard for every candidate: 70&ndash;78% of its seizures are
+        found, so its count is 9&ndash;11 per hour short.</li>
+    </ul>
+
+    <div class="scroller">
+    <table class="plain">
+      <thead><tr><th>model</th><th>post-processing</th><th>event sensitivity</th>
+        <th>false alarms / h</th><th>event F1</th><th>|count error| / h</th></tr></thead>
+      <tbody>
+        <tr><td>untuned U-Net</td><td>provisional (0.5)</td><td>0.983 ± 0.028</td><td>15.3 ± 11.2</td><td>0.743 ± 0.154</td><td>15.6 ± 11.5</td></tr>
+        <tr><td>untuned U-Net</td><td>nested stage 2</td><td>0.885 ± 0.088</td><td>3.4 ± 3.2</td><td>0.858 ± 0.064</td><td>4.3 ± 3.6</td></tr>
+        <tr><td>configuration 27</td><td>provisional (0.5)</td><td>0.968 ± 0.035</td><td>8.5 ± 6.9</td><td>0.818 ± 0.118</td><td>8.4 ± 7.0</td></tr>
+        <tr><td>configuration 27</td><td>nested stage 2</td><td>0.884 ± 0.107</td><td>3.4 ± 3.3</td><td>0.856 ± 0.073</td><td>4.6 ± 3.3</td></tr>
+      </tbody>
+    </table>
+    </div>
+
+    <h3>U-Net against CatBoost, both after stage 2</h3>
+    <p>
+      The chosen U-Net pipeline (configuration 27) against the chosen CatBoost pipeline
+      (configuration 26), each scored nested, paired over the same 8 animals. <b>This is
+      reported, not used to choose</b>: both frozen pipelines go to the test split. AUPRC
+      is left out because the two models compute it on different rows (0.1 s bins against
+      2 s windows).
+    </p>
+    <div class="scroller">
+    <table class="plain">
+      <thead><tr><th>metric</th><th>U-Net c27</th><th>CatBoost c26</th>
+        <th>difference</th><th>p</th></tr></thead>
+      <tbody>
+        <tr><td>event sensitivity</td><td>0.884</td><td>0.901</td><td>−0.017</td><td>0.95</td></tr>
+        <tr><td>false alarms / h</td><td>3.4</td><td>3.7</td><td>−0.4</td><td>0.74</td></tr>
+        <tr><td>event F1</td><td>0.856</td><td>0.858</td><td>−0.002</td><td>0.95</td></tr>
+        <tr><td>event precision</td><td>0.854</td><td>0.838</td><td>+0.015</td><td>0.64</td></tr>
+        <tr><td>|count error| / h</td><td>4.6</td><td>5.0</td><td>−0.3</td><td>0.46</td></tr>
+        <tr><td>sample F1</td><td>0.785</td><td>0.773</td><td>+0.011</td><td>0.46</td></tr>
+        <tr><td>Cohen's κ</td><td>0.776</td><td>0.764</td><td>+0.012</td><td>0.46</td></tr>
+      </tbody>
+    </table>
+    </div>
+    <p>
+      Every difference is inside the noise. At threshold 0.5 the U-Net led configuration
+      26 by 0.054 event F1; that gap came from the threshold, which suited the U-Net's
+      trace better. With each model's own post-processing, the two pipelines detect
+      seizures equally well on these 8 animals.
+    </p>
+
+    <h3>What is still at an edge</h3>
+    <ul>
+      <li><b>Every fold is bound by the cap</b>: smoothing at 4 s in 23 of 32 folds, the
+        merge gap at 2 s in 24. As for CatBoost, that is the stated constraint.</li>
+      <li><b>The continuation threshold is at its edge</b> (0.3 below the onset) in 23 of
+        32 folds: all 8 for configuration 18 and the untuned U-Net, 5 for configuration 27
+        and 2 for configuration 6. Reported, not chased, for the reason given above.</li>
+      <li><b>Minimum duration at its low edge</b> (0.5 s) in 4 folds, all with onset 0.85
+        or higher.</li>
+    </ul>
+  </section>
+
   <footer>
-    <span>Status: stage 1 (feature 003) and stage 2 (feature 004) done. Results carry their
-      MLflow run IDs.</span>
+    <span>Status: CatBoost stage 1 (feature 003) and stage 2 (feature 004) done; U-Net stage 2
+      (feature 007) done. Results carry their MLflow run IDs.</span>
     <span>Which metric does which job, phase by phase: <a href="metrics.html">which number answers which question</a>.</span>
     <span>Terms follow <a href="glossary.md">docs/glossary.md</a>. Project rules:
       constitution Principles II, III and V.</span>

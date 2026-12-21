@@ -20,6 +20,10 @@ over the other post-processing parameters among the settings within the bridge c
 selected maximum). Read from the latest stage-2 summary run's candidate score tables in
 MLflow. If no summary run exists, the markers keep their placeholder.
 
+4. "U-Net stage-2 thresholds" (markers ``figure:unet-stage2-threshold``, feature 007): the
+same figure for the U-Net's stage-2 candidates, with configuration 27 and the untuned
+U-Net highlighted.
+
 Run: uv run python experiments/make_search_figures.py
 """
 
@@ -338,16 +342,20 @@ def history_figure(study: optuna.Study) -> tuple[str, str]:
 # --- 3. stage-2 threshold figure (004 research R13) ----------------------------------
 
 STAGE2_COLOURS = {"c26": "var(--signal)", "untuned": "var(--ember)"}
+UNET_STAGE2_COLOURS = {"c27": "var(--signal)", "untuned": "var(--ember)"}
 
 
-def load_stage2() -> tuple[str, dict[str, pl.DataFrame], dict, list] | None:
-    """The latest stage-2 summary run, each candidate's score table restricted to the
-    settings a fold could choose (the summary's bridge cap, FR-004b), the selection and
-    the grid the runs logged."""
+def load_stage2(
+    definition: stage2.Stage2Definition | None = None,
+) -> tuple[str, dict[str, pl.DataFrame], dict, list] | None:
+    """The latest stage-2 summary run of a family (CatBoost by default), each candidate's
+    score table restricted to the settings a fold could choose (the summary's bridge cap,
+    FR-004b), the selection and the grid the runs logged."""
+    d = definition or stage2.catboost_definition()
     if not (config.MLFLOW_DIR / "mlflow.db").is_file():
         return None
     mlflow.set_tracking_uri(f"sqlite:///{config.MLFLOW_DIR / 'mlflow.db'}")
-    exp = mlflow.get_experiment_by_name(config.STAGE2.experiment)
+    exp = mlflow.get_experiment_by_name(d.params.experiment)
     if exp is None:
         return None
     runs = MlflowClient().search_runs(
@@ -372,14 +380,14 @@ def load_stage2() -> tuple[str, dict[str, pl.DataFrame], dict, list] | None:
         definition = json.loads(
             Path(
                 mlflow.artifacts.download_artifacts(
-                    run_id=summary.data.params[f"stage2.{config.STAGE2.reference}"],
+                    run_id=summary.data.params[f"stage2.{d.params.reference}"],
                     artifact_path="setting_grid.json",
                     dst_path=tmp,
                 )
             ).read_text()
         )
         tables = {}
-        for c in config.CANDIDATES:
+        for c in d.candidates:
             run_id = summary.data.params[f"stage2.{c.name}"]
             dst = Path(tmp) / c.name
             dst.mkdir()
@@ -393,7 +401,7 @@ def load_stage2() -> tuple[str, dict[str, pl.DataFrame], dict, list] | None:
     grid = stage2.setting_grid(definition)
     cap = summary.data.params.get("bridge_cap_s")
     if cap is not None:
-        params = dataclasses.replace(config.STAGE2, bridge_cap_s=float(cap))
+        params = dataclasses.replace(d.params, bridge_cap_s=float(cap))
         allowed = stage2.selectable_ids(grid, params)
         tables = {
             n: t.filter(pl.col("setting_id").is_in(allowed)) for n, t in tables.items()
@@ -424,9 +432,16 @@ def threshold_curves(
 
 
 def stage2_figure(
-    tables: dict[str, pl.DataFrame], selection: dict, run_id: str, grid: list
+    tables: dict[str, pl.DataFrame],
+    selection: dict,
+    run_id: str,
+    grid: list,
+    colours: dict[str, str] = STAGE2_COLOURS,
+    clip: str = "stage2-plot",
+    label: str = "Stage-2",
 ) -> tuple[str, str]:
-    """The SVG and a one-line summary.
+    """The SVG and a one-line summary. ``colours`` highlights the reference and the
+    untuned candidate, in that order; ``clip`` must be unique on the page.
 
     The y axis starts 0.15 below the lowest candidate peak, so the region where the
     candidates differ is readable. Lines that fall below it are clipped, and their end
@@ -450,7 +465,7 @@ def stage2_figure(
 
     parts = [
         (
-            f'<clipPath id="stage2-plot"><rect x="{x0}" y="{y_top - 4}" '
+            f'<clipPath id="{clip}"><rect x="{x0}" y="{y_top - 4}" '
             f'width="{x1 - x0 + 4}" height="{y_bot - y_top + 4}"></rect></clipPath>'
         )
     ]
@@ -475,14 +490,14 @@ def stage2_figure(
     )
     labels = []
     # Grey lines first, so the highlighted ones are drawn on top.
-    for name, pts in sorted(curves.items(), key=lambda kv: kv[0] in STAGE2_COLOURS):
-        colour = STAGE2_COLOURS.get(name, "currentColor")
-        opacity = "1" if name in STAGE2_COLOURS else "0.45"
-        width = "2" if name in STAGE2_COLOURS else "1.2"
+    for name, pts in sorted(curves.items(), key=lambda kv: kv[0] in colours):
+        colour = colours.get(name, "currentColor")
+        opacity = "1" if name in colours else "0.45"
+        width = "2" if name in colours else "1.2"
         line = " ".join(f"{X(t):.1f},{Y(v):.1f}" for t, v in pts)
         parts.append(
             f'<polyline points="{line}" fill="none" stroke="{colour}" stroke-width="{width}" '
-            f'opacity="{opacity}" clip-path="url(#stage2-plot)"></polyline>'
+            f'opacity="{opacity}" clip-path="url(#{clip})"></polyline>'
         )
         best_t, best_v = max(pts, key=lambda p: (p[1], -p[0]))
         parts.append(
@@ -506,14 +521,15 @@ def stage2_figure(
 
     chosen = selection["chosen"]
     fs = selection["frozen_setting"]
-    peaks = {n: max(curves[n], key=lambda p: (p[1], -p[0])) for n in ("c26", "untuned")}
+    ref, untuned = colours
+    peaks = {n: max(curves[n], key=lambda p: (p[1], -p[0])) for n in (ref, untuned)}
     summary = (
-        f"peaks: c26 {peaks['c26'][1]:.3f} at onset {peaks['c26'][0]:.2f}, untuned "
-        f"{peaks['untuned'][1]:.3f} at {peaks['untuned'][0]:.2f} · chosen: {chosen}, "
+        f"peaks: {ref} {peaks[ref][1]:.3f} at onset {peaks[ref][0]:.2f}, {untuned} "
+        f"{peaks[untuned][1]:.3f} at {peaks[untuned][0]:.2f} · chosen: {chosen}, "
         f"onset {fs['onset']:.2f}"
     )
     svg = f"""        <svg viewBox="0 0 740 380" role="img"
-             aria-label="Stage-2: mean event F1 over 8 animals against onset threshold, best over the other post-processing parameters within the bridge cap, one line per candidate. {summary}. Summary run {run_id}.">
+             aria-label="{label}: mean event F1 over 8 animals against onset threshold, best over the other post-processing parameters within the bridge cap, one line per candidate. {summary}. Summary run {run_id}.">
           <text x="{x0}" y="14" font-family="Archivo, sans-serif" font-size="14"
                 font-weight="600" fill="var(--ink)">Mean event F1 by onset threshold (best selectable setting; selected maxima)</text>
           <text x="{x0}" y="32" {MONO} font-size="11.5" fill="var(--ink-2)">{summary}</text>
@@ -558,6 +574,22 @@ def main() -> int:
         svg2, line2 = stage2_figure(tables, selection, run_id, grid)
         html = write_figure(html, "stage2-threshold", svg2)
         print(f"stage-2 thresholds (summary run {run_id}): {line2}")
+    found = load_stage2(stage2.unet_definition())
+    if found is None or not marker("unet-stage2-threshold").search(html):
+        print("no U-Net stage-2 summary run or no marker yet; placeholder kept")
+    else:
+        run_id, tables, selection, grid = found
+        svg3, line3 = stage2_figure(
+            tables,
+            selection,
+            run_id,
+            grid,
+            UNET_STAGE2_COLOURS,
+            "unet-stage2-plot",
+            "U-Net stage 2",
+        )
+        html = write_figure(html, "unet-stage2-threshold", svg3)
+        print(f"U-Net stage-2 thresholds (summary run {run_id}): {line3}")
     PAGE.write_text(html)
     print(f"wrote figures into {PAGE.relative_to(config.ROOT)}")
     return 0

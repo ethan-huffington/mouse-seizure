@@ -4,7 +4,7 @@ Every value is fixed by the constitution (Principle VI) or carried over from v1,
 was measured against the annotations. See specs/001-e2e-skeleton/research.md.
 """
 
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from itertools import pairwise
 from pathlib import Path
 
@@ -306,6 +306,9 @@ class Candidate:
     auprc_rank: int | None
     """Rank among the 25 completed stage-1 configurations."""
     class_weights: str
+    model: str = "catboost"
+    """Model family, ``"catboost"`` or ``"unet"``: decides the trace width when the run does
+    not record one (007 research R1)."""
 
 
 CANDIDATES: tuple[Candidate, ...] = (
@@ -471,3 +474,27 @@ pieces wide enough for the deepest, widest-kernel model in the space (006 R4).""
 
 UNET_UNLOGGED_HOURS = 0.4
 """GPU time of feature 005 not in any MLflow run (smoke tests, the reproduction check)."""
+
+
+# --- 007: U-Net stage-2 search ------------------------------------------------------
+
+UNET_STAGE2 = replace(STAGE2, experiment="unet-stage2", reference="c27")
+"""Feature 004's grid, bridge cap and alpha unchanged (FR-004, FR-005), so the grid and
+selection hashes equal CatBoost's; configuration 27, the 006 AUPRC rank 1, is the
+reference (FR-010)."""
+
+UNET_CANDIDATES: tuple[Candidate, ...] = (
+    Candidate("c27", "eb9be498261b4180b8c3b707b46a39d7", 27, 0.8697, 1, "n/a", "unet"),
+    Candidate("c6", "21141b73326d4623b489776e0bf345b6", 6, 0.8693, 2, "n/a", "unet"),
+    Candidate("c18", "8dd383f82d6149a29d11bb550fa31e6a", 18, 0.8312, 3, "n/a", "unet"),
+    Candidate(
+        "untuned", "ff8b2e5409c64218b0f61e025f4722ef", None, 0.7741, None, "n/a", "unet"
+    ),
+)
+"""The four U-Net stage-2 candidates (007 FR-001): 006's three final runs by search AUPRC
+(rank among 18 completed configurations) and feature 005's untuned run, seed 0, whose
+search score is 006's configuration 0."""
+
+CATBOOST_STAGE2_SUMMARY = "57893aad8b034010b75610bd9bc8b35b"
+"""Feature 004's stage-2 summary run: CatBoost's chosen pipeline (c26), the other side of
+007's cross-model comparison (FR-015)."""

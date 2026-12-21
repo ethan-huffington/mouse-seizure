@@ -31,6 +31,8 @@ uv run python experiments/check_unet.py catboost             # also: leakage RUN
 caffeinate -s uv run python experiments/unet_search.py       # U-Net stage-1 search, one chunk (≤ 6 h); rerun to resume
 uv run python experiments/unet_finals.py --dry-run           # finals cost estimate against the 24 h U-Net budget
 caffeinate -s uv run python experiments/unet_finals.py       # U-Net top 3: full LOAO each
+caffeinate -s uv run python experiments/unet_stage2.py       # U-Net stage-2 search (about 2 h); --force, --rescore as for CatBoost
+uv run python experiments/check_stage2.py catboost           # CatBoost stage 2 re-scores identically; also: nested SUMMARY_RUN
 uv run mlflow ui --backend-store-uri sqlite:///artifacts/mlflow/mlflow.db
 ```
 
@@ -208,6 +210,58 @@ summary and not logged.
 - **Checks pass.** No configuration or final trained on its held-out animals, all 40
   traces of each final reload from its run ID, and a retrained fold reproduces its trace.
 - **Compute.** The U-Net total is now 22.9 of its 24 h.
+
+## U-Net stage-2 search
+
+The U-Net gets CatBoost's stage 2 unchanged: the same 12,720 settings, the same 2 s bridge
+cap, the same nested selection and the same kind of rule. Events are formed from each
+trace at its own row width, read from the run (0.1 s for the U-Net, 2 s for CatBoost), and
+CatBoost's stage 2 re-scores identically after that change. Results are in the MLflow
+experiment `unet-stage2` and in [docs/search-strategy.html](docs/search-strategy.html).
+
+- **Candidates.** Configurations 27, 6 and 18 (feature 006's finals) and feature 005's
+  untuned U-Net (seed 0).
+- **Choice.** Configuration 27 (rank 1 by AUPRC) goes forward unless another candidate has
+  a higher mean nested event F1 with a paired signed-rank p < 0.05 (rule fixed before the
+  results).
+
+**Result** (summary run `202624107f12418692eec3a87967f4a1`; 123 min; selected maxima,
+means over 8 animals).
+
+| candidate | provisional sens · FA/h · F1 | nested sens · FA/h · F1 | nested \|count error\| /h | frozen onset/cont · smooth · gap · min | p vs c27 |
+|---|---|---|---|---|---|
+| **c27 (chosen)**, `9ad7620c…` | 0.968 · 8.5 · 0.818 | **0.884 · 3.4 · 0.856** | 4.6 | 0.60/0.30 · 4 s · 1 s · 4 s | – |
+| c6, `b1f36341…` | 0.969 · 7.7 · 0.830 | 0.888 · 3.5 · 0.858 | 4.5 | 0.50/0.30 · 4 s · 0.5 s · 4 s | 0.95 |
+| c18, `0be382b1…` | 0.982 · 12.8 · 0.777 | 0.907 · 3.5 · 0.869 | 3.7 | 0.85/0.55 · 1 s · 2 s · 3 s | 0.38 |
+| untuned, `b42d9f74…` | 0.983 · 15.3 · 0.743 | 0.885 · 3.4 · 0.858 | 4.3 | 0.85/0.55 · 4 s · 2 s · 2 s | 0.64 |
+
+- **Configuration 27 goes forward.** No candidate qualified. Configuration 18 has the
+  highest mean (p = 0.38); the top-3 order differs from the AUPRC order, within the noise.
+- **Post-processing.** For configuration 27, tuned post-processing cuts false alarms from
+  8.5 to 3.4 per hour and sensitivity from 0.97 to 0.88 (both p = 0.008); its event F1
+  gain, +0.038, is inside the noise (p = 0.20). For the untuned U-Net the gain is +0.116
+  (p = 0.039).
+- **Model effect.** Under tuned post-processing, configuration 27 and the untuned U-Net
+  are equal (event F1 −0.003, p = 0.64; false alarms −0.07 per hour, p = 1.0). The search's
+  +0.075 at threshold 0.5 was closed by the threshold, as for CatBoost.
+- **Edges.** Every fold is bound by the bridge cap. The continuation threshold is at its
+  largest drop in 23 of 32 folds, and the minimum duration at 0.5 s in 4.
+- **Checks pass.** Each score table reproduces its source run at the provisional setting,
+  and no fold's choice depends on its evaluation animal (32 folds).
+
+**U-Net against CatBoost** (reporting only: both frozen pipelines go to the test split).
+The chosen pipelines, configuration 27 and CatBoost configuration 26, scored nested and
+paired over the 8 animals. AUPRC is left out, because the two models compute it on
+different rows.
+
+| | event sens | FA/h | event F1 | event precision | \|count error\| /h | sample F1 | κ |
+|---|---|---|---|---|---|---|---|
+| U-Net c27 | 0.884 | 3.4 | 0.856 | 0.854 | 4.6 | 0.785 | 0.776 |
+| CatBoost c26 | 0.901 | 3.7 | 0.858 | 0.838 | 5.0 | 0.773 | 0.764 |
+| p | 0.95 | 0.74 | 0.95 | 0.64 | 0.46 | 0.46 | 0.46 |
+
+Every difference is inside the noise. The U-Net's lead at threshold 0.5 (+0.054 event F1)
+came from the threshold.
 
 ## Scoring
 

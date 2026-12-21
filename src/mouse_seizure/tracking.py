@@ -186,6 +186,15 @@ def load_traces(parent_run_id: str) -> pl.DataFrame:
     return pl.concat(parts).sort("recording_id", "start_s")
 
 
+def download_artifact(run_id: str, path: str) -> Path:
+    """One artifact of a run, downloaded to a fresh temporary directory."""
+    return Path(
+        mlflow.artifacts.download_artifacts(
+            run_id=run_id, artifact_path=path, dst_path=tempfile.mkdtemp()
+        )
+    )
+
+
 def load_per_animal(run_id: str) -> pl.DataFrame:
     """A cross-validation parent run's ``per_animal_metrics.parquet``."""
     with tempfile.TemporaryDirectory() as tmpdir:
@@ -423,12 +432,16 @@ def log_stage2_summary(
     two_by_two: pl.DataFrame,
     rankings: pl.DataFrame,
     settings: dict,
+    *,
+    feature: str = STAGE2_FEATURE,
+    extra_tables: dict[str, pl.DataFrame] | None = None,
 ) -> str:
     """The summary run (``run_kind = stage2_summary``) of a completed stage-2 search.
 
-    Call ``open_experiment(config.STAGE2.experiment)`` first. ``settings`` holds the rule,
-    alpha, reference, grid hash, bridge cap, selection hash and the ``candidate.<name>`` /
-    ``stage2.<name>`` run IDs.
+    Call ``open_experiment`` on the family's stage-2 experiment first. ``settings`` holds
+    the rule, alpha, reference, grid hash, bridge cap, selection hash and the
+    ``candidate.<name>`` / ``stage2.<name>`` run IDs. ``extra_tables`` are logged as
+    ``<name>.parquet`` (007: ``cross_model``).
     """
     means = selection["chosen_means"]
     metrics = {
@@ -447,7 +460,7 @@ def log_stage2_summary(
             mlflow.set_tags(
                 {
                     **code_version(),
-                    "feature": STAGE2_FEATURE,
+                    "feature": feature,
                     "run_kind": "stage2_summary",
                     "chosen_candidate": selection["chosen"],
                     "chosen_run_id": selection.get("chosen_run_id", ""),
@@ -460,13 +473,19 @@ def log_stage2_summary(
             _log_table(comparisons, "comparisons.parquet", tmp)
             _log_table(two_by_two, "two_by_two.parquet", tmp)
             _log_table(rankings, "rankings.parquet", tmp)
+            for name, table in (extra_tables or {}).items():
+                _log_table(table, f"{name}.parquet", tmp)
         return run.info.run_id
 
 
-def find_stage2_summary(selection_hash: str, run_ids: dict[str, str]) -> str | None:
-    """The latest summary run with this grid and bridge cap (``selection_hash``) and
-    exactly these candidate source runs."""
-    exp = mlflow.get_experiment_by_name(config.STAGE2.experiment)
+def find_stage2_summary(
+    selection_hash: str,
+    run_ids: dict[str, str],
+    experiment: str = config.STAGE2.experiment,
+) -> str | None:
+    """The latest summary run in ``experiment`` with this grid and bridge cap
+    (``selection_hash``) and exactly these candidate source runs."""
+    exp = mlflow.get_experiment_by_name(experiment)
     if exp is None:
         return None
     runs = MlflowClient().search_runs(
@@ -488,11 +507,13 @@ def find_stage2_summary(selection_hash: str, run_ids: dict[str, str]) -> str | N
     return None
 
 
-def find_stage2_score_table(source_run_id: str, grid_hash: str) -> str | None:
-    """The earliest finished candidate stage-2 run whose score table covers this grid
-    for this source run. A score table depends only on the traces and the grid, so any
-    such run's table can be reused; superseded runs count."""
-    exp = mlflow.get_experiment_by_name(config.STAGE2.experiment)
+def find_stage2_score_table(
+    source_run_id: str, grid_hash: str, experiment: str = config.STAGE2.experiment
+) -> str | None:
+    """The earliest finished candidate stage-2 run in ``experiment`` whose score table
+    covers this grid for this source run. A score table depends only on the traces and
+    the grid, so any such run's table can be reused; superseded runs count."""
+    exp = mlflow.get_experiment_by_name(experiment)
     if exp is None:
         return None
     runs = MlflowClient().search_runs(

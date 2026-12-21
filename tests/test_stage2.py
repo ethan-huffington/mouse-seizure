@@ -641,3 +641,173 @@ def test_two_by_two() -> None:
 def test_rule_text_names_the_reference() -> None:
     assert "26" in stage2.RULE and "0.05" in stage2.RULE
     assert math.isclose(config.STAGE2.alpha, 0.05)
+
+
+# --- 007: trace width, definitions, generic contrasts, cross-model ------------------
+
+UNET_NAMES = [c.name for c in config.UNET_CANDIDATES]
+
+
+def _fine(traces: pl.DataFrame, recs: list[Rec]) -> pl.DataFrame:
+    """0.1 s rows holding each 2 s trace's grid value: the same grid trace, one row per
+    bin, as the U-Net's traces are."""
+    from mouse_seizure.events import trace_on_grid
+
+    parts = []
+    for rec in recs:
+        t = traces.filter(pl.col("recording_id") == rec.recording_id)
+        grid = trace_on_grid(
+            t["start_s"].to_numpy(), t["probability"].to_numpy(), rec.duration_s
+        )
+        parts.append(
+            pl.DataFrame(
+                {
+                    "recording_id": rec.recording_id,
+                    "animal_id": rec.animal_id,
+                    "start_s": np.arange(len(grid)) / config.TRACE_FS,
+                    "probability": grid,
+                    "label": np.zeros(len(grid), dtype=np.int8),
+                }
+            )
+        )
+    return pl.concat(parts).sort("recording_id", "start_s")
+
+
+def test_score_table_reads_the_trace_width(synthetic) -> None:
+    traces, recs, grid, table = synthetic
+    fine = _fine(traces, recs)
+    narrow = stage2.score_table(fine, recs, grid, window_s=0.1)
+    cols = ["setting_id", "animal_id", "tp", "fp", "ref_true", "n_pred", "event_f1"]
+    assert narrow.select(cols).equals(table.select(cols))
+    smeared = stage2.score_table(fine, recs, grid)  # read at 2 s: wrong, and visibly
+    assert not smeared.select(cols).equals(table.select(cols))
+
+    choices = stage2.fold_choices(table, grid)
+    a = stage2.nested_result(traces, recs, choices, grid)
+    b = stage2.nested_result(fine, recs, choices, grid, window_s=0.1)
+    for m in (
+        "event_f1",
+        "event_sensitivity",
+        "false_alarms_per_hour",
+        "n_pred_events",
+    ):
+        assert a.per_animal[m].to_list() == b.per_animal[m].to_list()
+
+
+class _Run:
+    def __init__(self, params: dict) -> None:
+        self.data = type("D", (), {"params": params})()
+
+
+def test_candidate_window_s(monkeypatch) -> None:
+    params: dict[str, str] = {}
+
+    class Client:
+        def get_run(self, run_id):
+            return _Run(params)
+
+    monkeypatch.setattr(stage2, "MlflowClient", Client)
+    cat = config.CANDIDATES[0]
+    unet = config.UNET_CANDIDATES[0]
+    assert stage2.candidate_window_s(cat) == config.WINDOW_S
+    with pytest.raises(ValueError, match="trace_window_s"):
+        stage2.candidate_window_s(unet)
+    params["trace_window_s"] = "0.1"
+    assert stage2.candidate_window_s(unet) == 0.1
+    assert stage2.candidate_window_s(cat) == 0.1  # a recorded width always wins
+
+
+def test_definitions_and_rule_text() -> None:
+    cat, unet = stage2.catboost_definition(), stage2.unet_definition()
+    assert stage2.rule_text(cat.candidates, cat.params) == stage2.RULE
+    text = stage2.rule_text(unet.candidates, unet.params)
+    assert "Configuration 27 (c27)" in text and "configuration 27" in text
+    assert unet.contrasts == () and unet.cross_model == config.CATBOOST_STAGE2_SUMMARY
+    assert {c.model for c in unet.candidates} == {"unet"}
+    # same grid and cap, so same hashes (FR-004, FR-005)
+    assert stage2.grid_hash(stage2.grid_definition(unet.params)) == stage2.grid_hash()
+    assert (
+        stage2.selection_hash(stage2.grid_definition(unet.params), unet.params)
+        == stage2.selection_hash()
+    )
+    with pytest.raises(ValueError, match="reference"):
+        dataclasses.replace(
+            unet, params=dataclasses.replace(unet.params, reference="c26")
+        )
+    with pytest.raises(ValueError, match="contrast"):
+        dataclasses.replace(unet, contrasts=(("x", "c27", "c21"),))
+
+
+def _unet_nested(**shifts: np.ndarray) -> dict[str, pl.DataFrame]:
+    out = {
+        n: _per_animal(BASE - 0.001 * k * np.array([1, -1] * 4))
+        for k, n in enumerate(UNET_NAMES)
+    }
+    out["c27"] = _per_animal(BASE)
+    for n, s in shifts.items():
+        out[n] = _per_animal(BASE + s)
+    return out
+
+
+def test_unet_selection_comparisons_and_rankings() -> None:
+    d = stage2.unet_definition()
+    nested = _unet_nested(c6=UP)
+    provisional = {n: _per_animal(BASE - 0.05) for n in UNET_NAMES}
+    sel = stage2.select_pipeline(nested, None, d.candidates, d.params)
+    assert sel["chosen"] == "c6" and sel["reference"] == "c27"
+    assert sel["rule"] == stage2.rule_text(d.candidates, d.params)
+    comp = stage2.comparisons(provisional, nested, sel, d.candidates, d.contrasts)
+    kinds = set(comp["comparison"])
+    assert "class_weights" not in kinds
+    assert kinds == {
+        *(f"postprocessing:{n}" for n in UNET_NAMES),
+        "model:provisional",
+        "model:nested",
+        *(f"selection:{n}" for n in UNET_NAMES if n != "c27"),
+    }
+    assert comp.height == 9 * len(stage2.REPORTED)
+    assert stage2.top3_outcome(nested, sel, d.candidates) == "orders_differ_clearly"
+    ranks = stage2.rankings_table(nested, d.candidates)
+    assert ranks["candidate"].to_list() == ["c27", "c6", "c18"]
+    assert ranks["nested_rank"].to_list()[1] == 1
+    assert ranks.columns == [
+        "candidate",
+        "configuration",
+        "class_weights",
+        "search_auprc",
+        "auprc_rank",
+        "mean_nested_event_f1",
+        "nested_rank",
+    ]
+
+
+def test_catboost_contrast_default_matches_explicit() -> None:
+    nested = _nested(c25=MIXED)
+    sel = stage2.select_pipeline(nested)
+    implicit = stage2.comparisons(_provisional(), nested, sel)
+    explicit = stage2.comparisons(
+        _provisional(), nested, sel, contrasts=stage2.catboost_definition().contrasts
+    )
+    assert implicit.equals(explicit)
+
+
+def test_cross_model_rows() -> None:
+    def full(f1: np.ndarray) -> pl.DataFrame:
+        extra = {m: f1 for m in stage2.CONTRAST_METRICS if m not in stage2.REPORTED}
+        return _per_animal(f1).with_columns(
+            **{m: pl.Series(v) for m, v in extra.items()}, auprc=pl.Series(f1)
+        )
+
+    cross = stage2.cross_model(
+        "unet-stage2:c27/nested",
+        full(BASE + UP),
+        "catboost-stage2:c26/nested",
+        full(BASE),
+        0.05,
+    )
+    assert cross["metric"].to_list() == list(stage2.CONTRAST_METRICS)
+    assert "auprc" not in cross["metric"].to_list()
+    assert cross["reporting_only"].all()
+    f1 = cross.filter(pl.col("metric") == "event_f1").row(0, named=True)
+    assert f1["mean_diff"] == pytest.approx(UP.mean())
+    assert f1["p"] == pytest.approx(0.0078125) and not f1["inside_noise"]

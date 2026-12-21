@@ -555,6 +555,35 @@ def test_stage2_summary_run_and_lookup(store) -> None:
     assert tracking.find_stage2_summary("h1", {"c26": "r26"}) is None
 
 
+def test_stage2_lookups_are_per_experiment(store) -> None:
+    """007: a U-Net summary lives in its own experiment, with extra tables and its
+    feature tag; CatBoost's lookup does not see it."""
+    from mouse_seizure import config
+
+    tracking.open_experiment(config.UNET_STAGE2.experiment)
+    run_ids = {"c27": "r27", "untuned": "rU"}
+    cross = pl.DataFrame({"metric": ["event_f1"], "p": [0.4], "reporting_only": [True]})
+    run_id = tracking.log_stage2_summary(
+        *_summary_inputs(run_ids),
+        feature="007-unet-stage2-search",
+        extra_tables={"cross_model": cross},
+    )
+    run = MlflowClient().get_run(run_id)
+    assert run.data.tags["feature"] == "007-unet-stage2-search"
+    files = {f.path for f in MlflowClient().list_artifacts(run_id)}
+    assert "cross_model.parquet" in files
+    assert tracking.download_artifact(run_id, "cross_model.parquet").exists()
+    assert (
+        tracking.find_stage2_summary("h1", run_ids, config.UNET_STAGE2.experiment)
+        == run_id
+    )
+    assert tracking.find_stage2_summary("h1", run_ids) is None
+    assert (
+        tracking.find_stage2_score_table("r27", "g1", config.UNET_STAGE2.experiment)
+        is None
+    )
+
+
 def test_load_per_animal_and_find_cv_run(store) -> None:
     result = _result()
     assert tracking.find_cv_run(EXPERIMENT, "abc") is None
