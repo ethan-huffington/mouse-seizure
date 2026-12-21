@@ -20,6 +20,8 @@ for data segments.
   *annotated* (from the annotation mask) or *predicted* (from event formation).
 - **Truncated event**: the last event of a test recording that was cut off by the
   dataset's crop. It is dropped before scoring.
+- **Excerpt**: a 60 s span of one recording shown in a figure. It is chosen by a rule
+  fixed in code and printed in the caption, and is illustrative, not evidence.
 
 ## Modelling
 
@@ -91,6 +93,17 @@ for data segments.
   *test split*.
 - **Test split**: the official 10-animal test partition. It is used once, for the final
   evaluation, after every choice is frozen.
+- **Test animal**: one of the 10 animals of the test split (`test_M1` … `test_M10`). Each
+  has one recording.
+- **Refit**: training a frozen model recipe once more, on all 8 training animals, before
+  it predicts the test split (feature 008).
+- **Pre-registration**: the committed, hashed file that lists every frozen choice of the
+  test-split evaluation before it ran
+  (`specs/008-test-split-evaluation/preregistration.json`). The run refused to start if
+  the live definitions differed from it.
+- **Rehearsal**: the test-split code path (refit, predict, score) run on one training fold
+  instead of the test split. It had to reproduce the logged LOAO trace and metrics
+  exactly before the test split was opened.
 - **Prevalence**: the fraction of windows labelled seizure. It is the AUPRC that a
   classifier with no skill would score.
 
@@ -123,6 +136,12 @@ for data segments.
   the evaluation animal, so no animal's number was tuned on that animal.
 - **Frozen setting**: the post-processing setting chosen over all 8 training animals. It
   is the one carried to the test split; its development score is a selected maximum.
+- **Provisional setting**: feature 001's fixed event formation (one 0.5 threshold, no
+  smoothing, 0.5 s merge gap, 1 s minimum duration), used before stage 2. Comparing it with
+  the frozen setting measures what post-processing contributes.
+- **Pipeline**: one model recipe plus one post-processing setting: everything from signal
+  to predicted events. A *frozen pipeline* is one whose every choice was made on the 8
+  training animals.
 - **Chosen pipeline**: the candidate and its frozen setting that go forward from stage 2,
   picked by the rule fixed before the results (004 FR-013).
 - **Bridging**: joining two detections across a gap. A setting bridges the larger of its

@@ -82,6 +82,27 @@ def score_recording(
     )
 
 
+def false_alarm_events(
+    ref_events: np.ndarray, pred_events: np.ndarray, duration_s: float
+) -> np.ndarray:
+    """``(k, 2)`` predicted events that timescoring counts as false alarms (009 R4).
+
+    They are the scorer's own post-processed predicted events whose span holds no
+    true-positive mask, so ``len`` of the result equals ``score_recording(...).fp``.
+    """
+    n = round(duration_s * config.TRACE_FS)
+    ev = ts.EventScoring(
+        _annotation(ref_events, n), _annotation(pred_events, n), _parameters()
+    )
+    fs = ev.fs
+    out = [
+        (float(a), float(b))
+        for a, b in ev.hyp.events
+        if np.all(~ev.tpMask[round(a * fs) : round(b * fs)])
+    ]
+    return np.array(out, dtype=float).reshape(-1, 2)
+
+
 def _ratio(num: float, den: float) -> float:
     return num / den if den > 0 else math.nan
 

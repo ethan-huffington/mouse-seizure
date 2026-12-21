@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Finding absence seizures in mouse EEG</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="wrap">
+
+  <nav class="nav" aria-label="Pages">
+    <a class="home" href="index.html">mouse-seizure · v2</a>
+    <a href="index.html" aria-current="page">Overview</a>
+    <a href="pipeline.html">Pipeline</a>
+    <a href="results.html">Results</a>
+    <a href="metrics.html">Metrics</a>
+    <a href="search-strategy.html">Search strategy</a>
+  </nav>
+
+  <header class="masthead">
+    <p class="eyebrow">Overview &middot; the v2 result</p>
+    <h1>Finding absence seizures in mouse EEG</h1>
+    <p class="standfirst">
+      Absence seizures in mice show up in the EEG as spike-wave discharges: rhythmic
+      bursts of spikes and waves lasting a few seconds, many times an hour. Counting them by hand is
+      slow. v2 asks which of two detectors finds them better in continuous single-channel
+      recordings of animals it has never seen: a feature pipeline (CatBoost on hand-built
+      window features) or a dense 1-D U-Net that reads the signal directly. Both go through
+      the same event formation and the same scoring.
+    </p>
+<!-- block:facts -->
+    <dl class="facts">
+      <div class="fact"><dt>Training split</dt><dd>8 animals · 40 recordings</dd></div>
+      <div class="fact"><dt>Training signal</dt><dd>962 h</dd></div>
+      <div class="fact"><dt>Annotated events</dt><dd>22,570</dd></div>
+      <div class="fact"><dt>Test split</dt><dd>10 animals · 10 recordings</dd></div>
+      <div class="fact"><dt>Test signal</dt><dd>61.5 h</dd></div>
+      <div class="fact"><dt>Test events scored</dt><dd>1,882</dd></div>
+    </dl>
+<!-- /block:facts -->
+  </header>
+
+  <section>
+    <h2>The answer</h2>
+    <p class="lede">
+      The two headline numbers answer two questions: did it find the seizures (event
+      sensitivity), and what did that cost (false alarms per hour)? They are measured on
+      the 10 test animals, after every choice had been frozen on the 8 training animals. The
+      development numbers beside them are <i>selected maxima</i>: they were scored on the same
+      animals the choices were made on, so they are optimistic by construction.
+    </p>
+<!-- block:headline -->
+    <div class="tiles">
+      <div class="tile" style="--k: var(--signal)">
+        <span class="who">U-Net, configuration 27</span>
+        <div class="nums">
+          <div class="num"><b>0.958 <small>± 0.025</small></b><span>event sensitivity</span></div>
+          <div class="num"><b>4.4 <small>± 1.5</small></b><span>false alarms per hour</span></div>
+        </div>
+        <p>Development (nested LOAO, selected maxima): 0.884 and
+          3.4 per hour. Pipeline run <code>e589f998…</code>.</p>
+      </div>
+      <div class="tile" style="--k: var(--ember)">
+        <span class="who">CatBoost, configuration 26</span>
+        <div class="nums">
+          <div class="num"><b>0.906 <small>± 0.085</small></b><span>event sensitivity</span></div>
+          <div class="num"><b>23.9 <small>± 10.1</small></b><span>false alarms per hour</span></div>
+        </div>
+        <p>Development (nested LOAO, selected maxima): 0.901 and
+          3.7 per hour. Pipeline run <code>ca3a45c6…</code>.</p>
+      </div>
+    </div>
+    <p class="note">Test split: mean ± SD over the 10 test animals, frozen pipelines, seed 0.
+      U-Net against CatBoost, paired signed-rank test across the 10 test animals: event
+      sensitivity p = 0.016, false alarms per hour p = 0.002. Test-split run
+      <code>26b2f6522e6149a38d6b2949080aee41</code>.</p>
+<!-- /block:headline -->
+  </section>
+
+  <section>
+    <h2>Four findings</h2>
+    <p class="lede">
+      Each finding gives its evidence: the paired signed-rank test across animals, its
+      p-value and the runs it comes from. A difference with p &ge; 0.05 is called inside the
+      noise. With 10 animals the smallest possible p-value is 0.002, and with 8 animals it
+      is 0.008.
+    </p>
+<!-- block:findings -->
+    <div class="findings">
+      <article class="finding">
+        <span class="n">1</span>
+        <h3>On unseen animals the U-Net beats CatBoost; in development they were tied</h3>
+        <p>On the test animals the U-Net finds more seizures (event sensitivity 0.958 against 0.906) with far fewer false alarms (4.4 against 23.9 per hour), and it is ahead on every reported metric. In development the two were tied: event F1 0.856 against 0.858, p = 0.945 <span class="noise">inside the noise</span>, as selected maxima.</p>
+        <p class="evidence">Paired signed-rank test across 10 test animals: every metric p ≤ 0.016. Development: 8 animals. Runs <code>26b2f652…</code>, <code>20262410…</code>.</p>
+      </article>
+      <article class="finding">
+        <span class="n">2</span>
+        <h3>Tuning the model bought nothing at event level</h3>
+        <p>Each model is scored with its own frozen setting. Tuned minus untuned event F1 was −0.001 for CatBoost (p = 0.742 <span class="noise">inside the noise</span>) and −0.003 for the U-Net (p = 0.641 <span class="noise">inside the noise</span>) in development. On the test animals it was −0.029 (p = 0.002) and −0.015 (p = 0.049): on unseen animals the untuned models are, if anything, slightly better. Stage 1 did raise CatBoost's AUPRC on the test animals (0.834 against 0.702, p = 0.002; the U-Net's gain: p = 0.193 <span class="noise">inside the noise</span>), but event formation does not pass that gain on.</p>
+        <p class="evidence">Paired signed-rank tests: 8 development animals (runs <code>57893aad…</code>, <code>20262410…</code>), 10 test animals (run <code>26b2f652…</code>).</p>
+      </article>
+      <article class="finding">
+        <span class="n">3</span>
+        <h3>Post-processing decides event-level performance</h3>
+        <p>Replacing the provisional setting with each pipeline's frozen setting cuts false alarms on the test animals from 12.0 to 4.4 per hour for the U-Net and from 69.5 to 23.9 for CatBoost. It raises event F1 by 0.078 and 0.196, at a cost of 0.037 and 0.073 in sensitivity. Within each family the setting moves event F1 more than tuning the model does.</p>
+        <p class="evidence">Paired signed-rank test across 10 test animals, every comparison here p ≤ 0.004. Run <code>26b2f652…</code>.</p>
+      </article>
+      <article class="finding">
+        <span class="n">4</span>
+        <h3>CatBoost's false alarms rose sharply on unseen animals; the cause is not established</h3>
+        <p>CatBoost c26 went from 3.7 false alarms per hour in development to 23.9 on the test animals, while its sensitivity stayed level (0.901 and 0.906). 9 of 10 test animals have more false alarms than the worst development animal (8.9 per hour). The U-Net moved from 3.4 to 4.4. v1's feature pipeline showed the same pattern on this split (36.3 per hour). These runs cannot separate the possible causes, so none is claimed.</p>
+        <p class="evidence">Development: nested LOAO, 8 animals, selected maxima (run <code>40043f76…</code>). Test: run <code>ca3a45c6…</code>. v1: its README (tag v1-complete), context only.</p>
+      </article>
+    </div>
+<!-- /block:findings -->
+  </section>
+
+  <section>
+    <h2>Each test animal</h2>
+    <p class="lede">
+      Means can hide a pattern carried by one or two animals. Here every test animal is
+      shown, for both detectors.
+    </p>
+<!-- block:fig-per-animal -->
+    <figure>
+      <div class="scroller">
+        <svg viewBox="0 0 720 330" role="img"
+             aria-label="Per test animal: event sensitivity and false alarms per hour, CatBoost c26 against U-Net c27, one line per animal.">
+          <text x="20.0" y="22.0" font-family="Archivo, sans-serif" font-size="13" fill="var(--ink)" font-weight="600">Event sensitivity</text>
+          <line x1="60.0" y1="290.0" x2="320.0" y2="290.0" stroke="currentColor" stroke-width="1" opacity="0.15"></line>
+          <text x="54.0" y="293.5" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="10" fill="currentColor">0.6</text>
+          <line x1="60.0" y1="230.0" x2="320.0" y2="230.0" stroke="currentColor" stroke-width="1" opacity="0.15"></line>
+          <text x="54.0" y="233.5" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="10" fill="currentColor">0.7</text>
+          <line x1="60.0" y1="170.0" x2="320.0" y2="170.0" stroke="currentColor" stroke-width="1" opacity="0.15"></line>
+          <text x="54.0" y="173.5" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="10" fill="currentColor">0.8</text>
+          <line x1="60.0" y1="110.0" x2="320.0" y2="110.0" stroke="currentColor" stroke-width="1" opacity="0.15"></line>
+          <text x="54.0" y="113.5" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="10" fill="currentColor">0.9</text>
+          <line x1="60.0" y1="50.0" x2="320.0" y2="50.0" stroke="currentColor" stroke-width="1" opacity="0.15"></line>
+          <text x="54.0" y="53.5" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="10" fill="currentColor">1.0</text>
+          <text x="110.0" y="312.0" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="10" fill="var(--ember)">CatBoost c26</text>
+          <text x="270.0" y="312.0" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="10" fill="var(--signal)">U-Net c27</text>
+          <line x1="110.0" y1="88.5" x2="270.0" y2="93.0" stroke="currentColor" stroke-width="1" opacity="0.35"></line>
+          <circle cx="110.0" cy="88.5" r="3.6" fill="var(--ember)"></circle>
+          <circle cx="270.0" cy="93.0" r="3.6" fill="var(--signal)"></circle>
+          <line x1="110.0" y1="237.9" x2="270.0" y2="74.2" stroke="currentColor" stroke-width="1" opacity="0.35"></line>
+          <circle cx="110.0" cy="237.9" r="3.6" fill="var(--ember)"></circle>
+          <circle cx="270.0" cy="74.2" r="3.6" fill="var(--signal)"></circle>
+          <line x1="110.0" y1="118.6" x2="270.0" y2="103.6" stroke="currentColor" stroke-width="1" opacity="0.35"></line>
+          <circle cx="110.0" cy="118.6" r="3.6" fill="var(--ember)"></circle>
+          <circle cx="270.0" cy="103.6" r="3.6" fill="var(--signal)"></circle>
+          <line x1="110.0" y1="68.2" x2="270.0" y2="68.2" stroke="currentColor" stroke-width="1" opacity="0.35"></line>
+          <circle cx="110.0" cy="68.2" r="3.6" fill="var(--ember)"></circle>
+          <circle cx="270.0" cy="68.2" r="3.6" fill="var(--signal)"></circle>
+          <line x1="110.0" y1="104.5" x2="270.0" y2="74.2" stroke="currentColor" stroke-width="1" opacity="0.35"></line>
+          <circle cx="110.0" cy="104.5" r="3.6" fill="var(--ember)"></circle>
+          <circle cx="270.0" cy="74.2" r="3.6" fill="var(--signal)"></circle>
+          <line x1="110.0" y1="56.1" x2="270.0" y2="50.0" stroke="currentColor" stroke-width="1" opacity="0.35"></line>
+          <circle cx="110.0" cy="56.1" r="3.6" fill="var(--ember)"></circle>
+          <circle cx="270.0" cy="50.0" r="3.6" fill="var(--signal)"></circle>
+          <line x1="110.0" y1="110.6" x2="270.0" y2="80.3" stroke="currentColor" stroke-width="1" opacity="0.35"></line>
+          <circle cx="110.0" cy="110.6" r="3.6" fill="var(--ember)"></circle>
+          <circle cx="270.0" cy="80.3" r="3.6" fill="var(--signal)"></circle>
+          <line x1="110.0" y1="68.2" x2="270.0" y2="68.2" stroke="currentColor" stroke-width="1" opacity="0.35"></line>
+          <circle cx="110.0" cy="68.2" r="3.6" fill="var(--ember)"></circle>
+          <circle cx="270.0" cy="68.2" r="3.6" fill="var(--signal)"></circle>
+          <line x1="110.0" y1="110.6" x2="270.0" y2="62.1" stroke="currentColor" stroke-width="1" opacity="0.35"></line>
+          <circle cx="110.0" cy="110.6" r="3.6" fill="var(--ember)"></circle>
+          <circle cx="270.0" cy="62.1" r="3.6" fill="var(--signal)"></circle>
+          <line x1="110.0" y1="98.5" x2="270.0" y2="80.3" stroke="currentColor" stroke-width="1" opacity="0.35"></line>
+          <circle cx="110.0" cy="98.5" r="3.6" fill="var(--ember)"></circle>
+          <circle cx="270.0" cy="80.3" r="3.6" fill="var(--signal)"></circle>
+          <line x1="94.0" y1="106.2" x2="126.0" y2="106.2" stroke="var(--ember)" stroke-width="2.5"></line>
+          <text x="90.0" y="109.7" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="10" fill="var(--ember)">0.906</text>
+          <line x1="254.0" y1="75.4" x2="286.0" y2="75.4" stroke="var(--signal)" stroke-width="2.5"></line>
+          <text x="290.0" y="78.9" font-family="IBM Plex Mono, monospace" font-size="10" fill="var(--signal)">0.958</text>
+          <text x="370.0" y="22.0" font-family="Archivo, sans-serif" font-size="13" fill="var(--ink)" font-weight="600">False alarms per hour</text>
+          <line x1="410.0" y1="290.0" x2="670.0" y2="290.0" stroke="currentColor" stroke-width="1" opacity="0.15"></line>
+          <text x="404.0" y="293.5" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="10" fill="currentColor">0</text>
+          <line x1="410.0" y1="236.7" x2="670.0" y2="236.7" stroke="currentColor" stroke-width="1" opacity="0.15"></line>
+          <text x="404.0" y="240.2" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="10" fill="currentColor">10</text>
+          <line x1="410.0" y1="183.3" x2="670.0" y2="183.3" stroke="currentColor" stroke-width="1" opacity="0.15"></line>
+          <text x="404.0" y="186.8" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="10" fill="currentColor">20</text>
+          <line x1="410.0" y1="130.0" x2="670.0" y2="130.0" stroke="currentColor" stroke-width="1" opacity="0.15"></line>
+          <text x="404.0" y="133.5" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="10" fill="currentColor">30</text>
+          <line x1="410.0" y1="76.7" x2="670.0" y2="76.7" stroke="currentColor" stroke-width="1" opacity="0.15"></line>
+          <text x="404.0" y="80.2" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="10" fill="currentColor">40</text>
+          <text x="460.0" y="312.0" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="10" fill="var(--ember)">CatBoost c26</text>
+          <text x="620.0" y="312.0" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="10" fill="var(--signal)">U-Net c27</text>
+          <line x1="460.0" y1="132.8" x2="620.0" y2="256.9" stroke="currentColor" stroke-width="1" opacity="0.35"></line>
+          <circle cx="460.0" cy="132.8" r="3.6" fill="var(--ember)"></circle>
+          <circle cx="620.0" cy="256.9" r="3.6" fill="var(--signal)"></circle>
+          <line x1="460.0" y1="133.3" x2="620.0" y2="265.5" stroke="currentColor" stroke-width="1" opacity="0.35"></line>
+          <circle cx="460.0" cy="133.3" r="3.6" fill="var(--ember)"></circle>
+          <circle cx="620.0" cy="265.5" r="3.6" fill="var(--signal)"></circle>
+          <line x1="460.0" y1="269.8" x2="620.0" y2="270.2" stroke="currentColor" stroke-width="1" opacity="0.35"></line>
+          <circle cx="460.0" cy="269.8" r="3.6" fill="var(--ember)"></circle>
+          <circle cx="620.0" cy="270.2" r="3.6" fill="var(--signal)"></circle>
+          <line x1="460.0" y1="114.3" x2="620.0" y2="274.4" stroke="currentColor" stroke-width="1" opacity="0.35"></line>
+          <circle cx="460.0" cy="114.3" r="3.6" fill="var(--ember)"></circle>
+          <circle cx="620.0" cy="274.4" r="3.6" fill="var(--signal)"></circle>
+          <line x1="460.0" y1="143.7" x2="620.0" y2="253.0" stroke="currentColor" stroke-width="1" opacity="0.35"></line>
+          <circle cx="460.0" cy="143.7" r="3.6" fill="var(--ember)"></circle>
+          <circle cx="620.0" cy="253.0" r="3.6" fill="var(--signal)"></circle>
+          <line x1="460.0" y1="183.8" x2="620.0" y2="267.7" stroke="currentColor" stroke-width="1" opacity="0.35"></line>
+          <circle cx="460.0" cy="183.8" r="3.6" fill="var(--ember)"></circle>
+          <circle cx="620.0" cy="267.7" r="3.6" fill="var(--signal)"></circle>
+          <line x1="460.0" y1="206.6" x2="620.0" y2="280.9" stroke="currentColor" stroke-width="1" opacity="0.35"></line>
+          <circle cx="460.0" cy="206.6" r="3.6" fill="var(--ember)"></circle>
+          <circle cx="620.0" cy="280.9" r="3.6" fill="var(--signal)"></circle>
+          <line x1="460.0" y1="185.3" x2="620.0" y2="266.2" stroke="currentColor" stroke-width="1" opacity="0.35"></line>
+          <circle cx="460.0" cy="185.3" r="3.6" fill="var(--ember)"></circle>
+          <circle cx="620.0" cy="266.2" r="3.6" fill="var(--signal)"></circle>
+          <line x1="460.0" y1="175.6" x2="620.0" y2="266.5" stroke="currentColor" stroke-width="1" opacity="0.35"></line>
+          <circle cx="460.0" cy="175.6" r="3.6" fill="var(--ember)"></circle>
+          <circle cx="620.0" cy="266.5" r="3.6" fill="var(--signal)"></circle>
+          <line x1="460.0" y1="77.9" x2="620.0" y2="266.0" stroke="currentColor" stroke-width="1" opacity="0.35"></line>
+          <circle cx="460.0" cy="77.9" r="3.6" fill="var(--ember)"></circle>
+          <circle cx="620.0" cy="266.0" r="3.6" fill="var(--signal)"></circle>
+          <line x1="444.0" y1="162.3" x2="476.0" y2="162.3" stroke="var(--ember)" stroke-width="2.5"></line>
+          <text x="440.0" y="165.8" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="10" fill="var(--ember)">23.9</text>
+          <line x1="604.0" y1="266.7" x2="636.0" y2="266.7" stroke="var(--signal)" stroke-width="2.5"></line>
+          <text x="640.0" y="270.2" font-family="IBM Plex Mono, monospace" font-size="10" fill="var(--signal)">4.4</text>
+        </svg>
+      </div>
+      <figcaption>Each line is one test animal, from its CatBoost c26 value to its U-Net c27 value (frozen pipelines, seed 0); the short bars are the means. Paired signed-rank test across the 10 test animals: event sensitivity p = 0.016, false alarms per hour p = 0.002. Runs <code>e589f998…</code> and <code>ca3a45c6…</code>.</figcaption>
+    </figure>
+<!-- /block:fig-per-animal -->
+  </section>
+
+  <section>
+    <h2>What was compared</h2>
+    <div class="outcomes">
+      <div class="outcome">
+        <span class="tag">Feature pipeline</span>
+        <b>CatBoost on 2 s windows</b>
+        <p>Every 0.5 s, a 2 s window of signal is described by up to 29 candidate features
+          (shape, rhythm, spectrum, wavelets, complexity). Each fold's training animals
+          choose the features, and CatBoost gives each window a seizure probability.</p>
+      </div>
+      <div class="outcome">
+        <span class="tag">Dense network</span>
+        <b>1-D U-Net on the raw signal</b>
+        <p>A residual encoder&ndash;decoder reads the 400 Hz signal and outputs a seizure
+          probability for every sample, averaged into 0.1 s bins. No features are designed
+          by hand.</p>
+      </div>
+      <div class="outcome">
+        <span class="tag">Shared</span>
+        <b>Same events, same scoring</b>
+        <p>Both probability traces become events through the same rules (thresholds,
+          smoothing, merge gap, minimum duration), and both are scored against the one
+          annotator with the same rodent-scale tolerances.</p>
+      </div>
+    </div>
+    <p>
+      Each family was tuned twice, in order: first the model, against a threshold-free score
+      (AUPRC), then the post-processing, at event level, on the model's saved out-of-fold
+      traces. Both searches ran inside leave-one-animal-out cross-validation (LOAO) on the 8
+      training animals. Each family's untuned model was carried along, so the effect of
+      tuning could be measured. How it all fits together is on the
+      <a href="pipeline.html">pipeline page</a>.
+    </p>
+  </section>
+
+  <section>
+    <h2>A split seen before</h2>
+    <p>
+      <b>v2 re-evaluates a test split that v1 had already used once.</b> v1 (git tag
+      <code>v1-complete</code>) evaluated both of its detectors on these 10 animals. v2 was
+      rebuilt from scratch, with its own searches and its own choices, all made on the 8
+      training animals. Even so, someone who had seen v1's test result built v2, so v2's
+      result is not a first look. To keep the test split from shaping any choice, every
+      frozen choice was written into a committed, hashed pre-registration before the run.
+      The evaluation path was rehearsed on a training fold first, and the run refuses to run
+      a second time. Details are on the <a href="pipeline.html#safeguards">pipeline page</a>;
+      v1's numbers are on the <a href="results.html#context">results page</a>.
+    </p>
+  </section>
+
+  <section>
+    <h2>How v2 was built</h2>
+    <p class="lede">One feature at a time, each with its own specification, plan and checks
+      (in <a href="../specs/">specs/</a>), under the project's
+      <a href="../.specify/memory/constitution.md">constitution</a>.</p>
+    <div class="phases">
+      <div class="phase"><span class="phase-name">001</span><span class="phase-what">End-to-end skeleton: data preparation, LOAO, event formation and rodent-scale scoring, with a deliberately minimal model.</span><span class="state done">done</span></div>
+      <div class="phase"><span class="phase-name">002</span><span class="phase-what">The feature pipeline: 29 candidate features, per-fold screening, untuned CatBoost.</span><span class="state done">done</span></div>
+      <div class="phase"><span class="phase-name">003</span><span class="phase-what">CatBoost stage 1: hyperparameter search against AUPRC on grouped folds, top configurations in full LOAO.</span><span class="state done">done</span></div>
+      <div class="phase"><span class="phase-name">004</span><span class="phase-what">CatBoost stage 2: post-processing search on saved traces, nested selection, frozen setting.</span><span class="state done">done</span></div>
+      <div class="phase"><span class="phase-name">005</span><span class="phase-what">The U-Net baseline: v1's recipe written anew, untuned, through the same harness.</span><span class="state done">done</span></div>
+      <div class="phase"><span class="phase-name">006</span><span class="phase-what">U-Net stage 1: training-settings search against AUPRC within the 24 h budget.</span><span class="state done">done</span></div>
+      <div class="phase"><span class="phase-name">007</span><span class="phase-what">U-Net stage 2: the same post-processing search; U-Net against CatBoost in development.</span><span class="state done">done</span></div>
+      <div class="phase"><span class="phase-name">008</span><span class="phase-what">The test split, evaluated once: pre-registration, rehearsal, refit on 8 animals.</span><span class="state done">done</span></div>
+      <div class="phase"><span class="phase-name">009</span><span class="phase-what">These pages, with every number generated from the logged runs.</span><span class="state done">done</span></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Read on</h2>
+    <ul>
+      <li><a href="pipeline.html"><b>Pipeline</b></a>: how a recording becomes a seizure
+        count, step by step, with the safeguards around the test split.</li>
+      <li><a href="results.html"><b>Results</b></a>: every pipeline evaluated on the test
+        split, beside its development result, with every comparison and its p-value.</li>
+      <li><a href="metrics.html"><b>Metrics</b></a>: which number answers which question, and
+        at which phase.</li>
+      <li><a href="search-strategy.html"><b>Search strategy</b></a>: why the model and the
+        threshold are tuned separately, and what each search found.</li>
+      <li><a href="glossary.md"><b>Glossary</b></a>: every term, defined once.</li>
+    </ul>
+  </section>
+
+  <footer>
+    <span>Status: v2 complete (features 001&ndash;009). Every number in a generated block is
+      written by <code>experiments/make_writeup.py</code> from the logged MLflow runs it
+      cites.</span>
+    <span>Terms follow <a href="glossary.md">docs/glossary.md</a>. Project rules:
+      <a href="../.specify/memory/constitution.md">constitution</a>.</span>
+  </footer>
+
+</div>
+</body>
+</html>

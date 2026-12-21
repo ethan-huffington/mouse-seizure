@@ -4,8 +4,15 @@ Detecting absence seizures (spike-wave discharges) in continuous single-channel 
 comparing a feature pipeline (CatBoost) with a dense 1-D U-Net through one evaluation
 harness.
 
-**Status:** v2 rebuild in progress. The completed v1, with its results and write-up, is at
-git tag [`v1-complete`](../../tree/v1-complete).
+**Status:** v2 complete (features 001–009). The write-up is a set of standalone HTML pages
+in `docs/`; open [docs/index.html](docs/index.html) in a browser for the overview, then the
+pipeline, results, metrics and search-strategy pages it links to. v1, with its own results
+and write-up, is at git tag [`v1-complete`](../../tree/v1-complete).
+
+**Result** (test split, 10 animals, mean ± SD; run `26b2f6522e6149a38d6b2949080aee41`): the
+U-Net (configuration 27) finds 0.958 ± 0.025 of seizures at 4.4 ± 1.5 false alarms per
+hour; CatBoost (configuration 26) finds 0.906 ± 0.085 at 23.9 ± 10.1. Details are in the
+[Test split](#test-split) section below and on the results page.
 
 v2 re-evaluates the official test split, which v1 had already used once.
 
@@ -37,6 +44,8 @@ uv run python experiments/final_evaluation.py preregister    # write the pre-reg
 caffeinate -s uv run python experiments/final_evaluation.py rehearse  # refit-predict-score on train_M1; must reproduce LOAO
 caffeinate -s uv run python experiments/final_evaluation.py run       # the test split, once (about 75 min); refuses a rerun
 uv run python experiments/final_evaluation.py show           # print the logged test-split result
+uv run python experiments/make_writeup.py                    # write every generated block of the docs/ pages
+uv run python experiments/make_writeup.py --check            # pages unchanged, every cited run ID resolves
 uv run mlflow ui --backend-store-uri sqlite:///artifacts/mlflow/mlflow.db
 ```
 

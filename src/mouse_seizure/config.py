@@ -574,3 +574,17 @@ V1_TEST = {
     "U-Net": {"event_f1": 0.912, "false_alarms_per_hour": 5.4},
 }
 """v1's single evaluation of this split, shown as context (Principle II)."""
+
+
+# --- 009: final write-up pages -------------------------------------------------------
+
+WRITEUP_STAGE2_SUMMARIES = {
+    "catboost": "57893aad8b034010b75610bd9bc8b35b",
+    "unet": "202624107f12418692eec3a87967f4a1",
+}
+"""The stage-2 summary runs of 004 (CatBoost) and 007 (U-Net, with the cross-model
+comparison): development 2 × 2 tables and comparisons."""
+
+FINAL_REHEARSAL_UNET_HOURS = 0.415
+"""U-Net time of the 008 rehearsal (18.2 + 6.7 min), measured in
+artifacts/logs/final_rehearsal.log and recorded in 008 research R8; not an MLflow run."""

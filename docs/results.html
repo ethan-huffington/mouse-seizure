@@ -1,0 +1,598 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Every number, with its evidence</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="wrap">
+
+  <nav class="nav" aria-label="Pages">
+    <a class="home" href="index.html">mouse-seizure · v2</a>
+    <a href="index.html">Overview</a>
+    <a href="pipeline.html">Pipeline</a>
+    <a href="results.html" aria-current="page">Results</a>
+    <a href="metrics.html">Metrics</a>
+    <a href="search-strategy.html">Search strategy</a>
+  </nav>
+
+  <header class="masthead">
+    <p class="eyebrow">Results &middot; features 004&ndash;008</p>
+    <h1>Every number, with its evidence</h1>
+    <p class="standfirst">
+      Every pipeline evaluated on the test split, beside its development result. Then every
+      comparison with its paired test, the spread across seeds, and the context: the
+      published benchmark, v1's result on the same split, and the compute spent. Every table
+      and figure here is generated from the logged runs it cites.
+    </p>
+  </header>
+
+  <section id="reading">
+    <h2>How to read these numbers</h2>
+    <ul>
+      <li><b>Test split</b> numbers are means over the 10 test animals. They are the only
+        unselected estimate v2 produces.</li>
+      <li><b>Development</b> numbers are nested LOAO means over the 8 training animals.
+        Because the pipelines were chosen on those same animals, every development number
+        is a <i>selected maximum</i>, optimistic by construction.</li>
+      <li>Every comparison is a <b>paired signed-rank test across animals</b>. A difference
+        with p &ge; 0.05 is marked <span class="noise">inside the noise</span>. With 10
+        animals the smallest possible p-value is 0.002, and with 8 it is 0.008. The
+        test-split comparisons are reporting only: nothing was chosen from them.</li>
+      <li><b>Seizure burden</b> appears for development only. Eight of the ten test files are
+        cropped after 100 seizures, so a count per hour would be wrong there.</li>
+    </ul>
+  </section>
+
+  <section id="side-by-side">
+    <h2>Development beside test</h2>
+    <p class="lede">
+      All 10 pipeline evaluations of the test split. "Frozen" is the pipeline's own stage-2
+      setting; "provisional" is the shared starting setting, kept to measure what
+      post-processing contributes. Each column's job is in the first row.
+    </p>
+<!-- block:side-by-side -->
+    <h3>Event level</h3>
+    <div class="tablewrap">
+      <table class="plain">
+        <thead><tr><th>pipeline</th><th></th><th class="num">event sensitivity</th><th class="num">false alarms / h</th><th class="num">event F1</th><th class="num">event precision</th></tr></thead>
+        <tbody>
+          <tr class="sub jobrow"><td><i>job</i></td><td></td><td><i>headline</i></td><td><i>headline</i></td><td><i>stage-2 ranking</i></td><td><i>diagnostic</i></td></tr>
+          <tr><td>CatBoost c26 · frozen <code>ca3a45c6…</code></td><td>test</td><td class="num">0.906 ± 0.085</td><td class="num">23.9 ± 10.1</td><td class="num">0.680</td><td class="num">0.559</td></tr>
+          <tr class="sub"><td></td><td>development</td><td class="num">0.901</td><td class="num">3.7</td><td class="num">0.858</td><td class="num">0.838</td></tr>
+          <tr><td>CatBoost c26 · provisional <code>5950fa96…</code></td><td>test</td><td class="num">0.979 ± 0.033</td><td class="num">69.5 ± 25.8</td><td class="num">0.484</td><td class="num">0.334</td></tr>
+          <tr class="sub"><td></td><td>development</td><td class="num">0.971</td><td class="num">12.4</td><td class="num">0.764</td><td class="num">0.643</td></tr>
+          <tr><td>CatBoost c26 · frozen · seed 1 <code>8594dee4…</code></td><td>test</td><td class="num">0.902 ± 0.087</td><td class="num">24.5 ± 9.8</td><td class="num">0.673</td><td class="num">0.551</td></tr>
+          <tr><td>CatBoost c26 · frozen · seed 2 <code>6dcac337…</code></td><td>test</td><td class="num">0.885 ± 0.105</td><td class="num">23.9 ± 10.0</td><td class="num">0.669</td><td class="num">0.552</td></tr>
+          <tr><td>CatBoost untuned · frozen <code>a38fd61a…</code></td><td>test</td><td class="num">0.896 ± 0.072</td><td class="num">19.8 ± 9.6</td><td class="num">0.709</td><td class="num">0.604</td></tr>
+          <tr class="sub"><td></td><td>development</td><td class="num">0.889</td><td class="num">3.3</td><td class="num">0.860</td><td class="num">0.851</td></tr>
+          <tr><td>U-Net c27 · frozen <code>e589f998…</code></td><td>test</td><td class="num">0.958 ± 0.025</td><td class="num">4.4 ± 1.5</td><td class="num">0.909</td><td class="num">0.868</td></tr>
+          <tr class="sub"><td></td><td>development</td><td class="num">0.884</td><td class="num">3.4</td><td class="num">0.856</td><td class="num">0.854</td></tr>
+          <tr><td>U-Net c27 · provisional <code>a0ce2b08…</code></td><td>test</td><td class="num">0.995 ± 0.009</td><td class="num">12.0 ± 3.1</td><td class="num">0.832</td><td class="num">0.718</td></tr>
+          <tr class="sub"><td></td><td>development</td><td class="num">0.968</td><td class="num">8.5</td><td class="num">0.818</td><td class="num">0.726</td></tr>
+          <tr><td>U-Net c27 · frozen · seed 1 <code>f7ab4621…</code></td><td>test</td><td class="num">0.959 ± 0.028</td><td class="num">3.1 ± 0.9</td><td class="num">0.929</td><td class="num">0.902</td></tr>
+          <tr><td>U-Net c27 · frozen · seed 2 <code>ca3f1c77…</code></td><td>test</td><td class="num">0.954 ± 0.024</td><td class="num">5.1 ± 1.7</td><td class="num">0.898</td><td class="num">0.851</td></tr>
+          <tr><td>U-Net untuned · frozen <code>ccfe4efc…</code></td><td>test</td><td class="num">0.974 ± 0.023</td><td class="num">4.0 ± 1.3</td><td class="num">0.925</td><td class="num">0.882</td></tr>
+          <tr class="sub"><td></td><td>development</td><td class="num">0.885</td><td class="num">3.4</td><td class="num">0.858</td><td class="num">0.854</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <h3>Sample level, agreement and AUPRC</h3>
+    <div class="tablewrap">
+      <table class="plain">
+        <thead><tr><th>pipeline</th><th></th><th class="num">sample F1</th><th class="num">sample precision</th><th class="num">sample recall</th><th class="num">Cohen's κ</th><th class="num">AUPRC</th></tr></thead>
+        <tbody>
+          <tr class="sub jobrow"><td><i>job</i></td><td></td><td><i>benchmark</i></td><td><i>benchmark</i></td><td><i>benchmark</i></td><td><i>agreement, 1 annotator</i></td><td><i>diagnostic, within family</i></td></tr>
+          <tr><td>CatBoost c26 · frozen</td><td>test</td><td class="num">0.438</td><td class="num">0.299</td><td class="num">0.956</td><td class="num">0.397</td><td class="num">0.834</td></tr>
+          <tr class="sub"><td></td><td>development</td><td class="num">0.773</td><td class="num">0.724</td><td class="num">0.851</td><td class="num">0.764</td><td class="num">0.760</td></tr>
+          <tr><td>CatBoost c26 · provisional</td><td>test</td><td class="num">0.570</td><td class="num">0.430</td><td class="num">0.946</td><td class="num">0.543</td><td class="num">0.834</td></tr>
+          <tr class="sub"><td></td><td>development</td><td class="num">0.749</td><td class="num">0.750</td><td class="num">0.761</td><td class="num">0.739</td><td class="num">0.760</td></tr>
+          <tr><td>CatBoost c26 · frozen · seed 1</td><td>test</td><td class="num">0.428</td><td class="num">0.291</td><td class="num">0.953</td><td class="num">0.386</td><td class="num">0.801</td></tr>
+          <tr><td>CatBoost c26 · frozen · seed 2</td><td>test</td><td class="num">0.433</td><td class="num">0.296</td><td class="num">0.941</td><td class="num">0.392</td><td class="num">0.802</td></tr>
+          <tr><td>CatBoost untuned · frozen</td><td>test</td><td class="num">0.504</td><td class="num">0.364</td><td class="num">0.940</td><td class="num">0.471</td><td class="num">0.702</td></tr>
+          <tr class="sub"><td></td><td>development</td><td class="num">0.771</td><td class="num">0.729</td><td class="num">0.836</td><td class="num">0.762</td><td class="num">0.747</td></tr>
+          <tr><td>U-Net c27 · frozen</td><td>test</td><td class="num">0.745</td><td class="num">0.603</td><td class="num">0.983</td><td class="num">0.730</td><td class="num">0.975</td></tr>
+          <tr class="sub"><td></td><td>development</td><td class="num">0.785</td><td class="num">0.751</td><td class="num">0.850</td><td class="num">0.776</td><td class="num">0.877</td></tr>
+          <tr><td>U-Net c27 · provisional</td><td>test</td><td class="num">0.778</td><td class="num">0.645</td><td class="num">0.994</td><td class="num">0.766</td><td class="num">0.975</td></tr>
+          <tr class="sub"><td></td><td>development</td><td class="num">0.786</td><td class="num">0.751</td><td class="num">0.838</td><td class="num">0.778</td><td class="num">0.877</td></tr>
+          <tr><td>U-Net c27 · frozen · seed 1</td><td>test</td><td class="num">0.749</td><td class="num">0.607</td><td class="num">0.983</td><td class="num">0.735</td><td class="num">0.978</td></tr>
+          <tr><td>U-Net c27 · frozen · seed 2</td><td>test</td><td class="num">0.726</td><td class="num">0.578</td><td class="num">0.983</td><td class="num">0.710</td><td class="num">0.975</td></tr>
+          <tr><td>U-Net untuned · frozen</td><td>test</td><td class="num">0.867</td><td class="num">0.785</td><td class="num">0.972</td><td class="num">0.860</td><td class="num">0.967</td></tr>
+          <tr class="sub"><td></td><td>development</td><td class="num">0.780</td><td class="num">0.838</td><td class="num">0.747</td><td class="num">0.773</td><td class="num">0.780</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="note">Test: mean over the 10 test animals (± SD for the headlines).
+      Development: nested LOAO mean over the 8 training animals, a selected maximum; seeds
+      1 and 2 were run on the test split only, so they have no development row. AUPRC is
+      compared within a family only, because the two families compute it on different
+      rows. Run <code>26b2f6522e6149a38d6b2949080aee41</code>.</p>
+<!-- /block:side-by-side -->
+<!-- block:fig-dev-test -->
+    <figure>
+      <div class="scroller">
+        <svg viewBox="0 0 720 304" role="img"
+             aria-label="Development (hollow) against test split (filled, with SD) for each pipeline: event sensitivity and false alarms per hour.">
+          <text x="170.0" y="68.0" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="10" fill="var(--signal)">U-Net c27 · frozen</text>
+          <text x="170.0" y="102.0" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="10" fill="var(--signal)">U-Net untuned · frozen</text>
+          <text x="170.0" y="136.0" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="10" fill="var(--signal)">U-Net c27 · provisional</text>
+          <text x="170.0" y="170.0" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="10" fill="var(--ember)">CatBoost c26 · frozen</text>
+          <text x="170.0" y="204.0" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="10" fill="var(--ember)">CatBoost untuned · frozen</text>
+          <text x="170.0" y="238.0" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="10" fill="var(--ember)">CatBoost c26 · provisional</text>
+          <text x="190.0" y="22.0" font-family="Archivo, sans-serif" font-size="13" fill="var(--ink)" font-weight="600">Event sensitivity</text>
+          <line x1="190.0" y1="50.0" x2="190.0" y2="254.0" stroke="currentColor" stroke-width="1" opacity="0.15"></line>
+          <text x="190.0" y="270.0" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="10" fill="currentColor">0.80</text>
+          <line x1="247.5" y1="50.0" x2="247.5" y2="254.0" stroke="currentColor" stroke-width="1" opacity="0.15"></line>
+          <text x="247.5" y="270.0" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="10" fill="currentColor">0.85</text>
+          <line x1="305.0" y1="50.0" x2="305.0" y2="254.0" stroke="currentColor" stroke-width="1" opacity="0.15"></line>
+          <text x="305.0" y="270.0" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="10" fill="currentColor">0.90</text>
+          <line x1="362.5" y1="50.0" x2="362.5" y2="254.0" stroke="currentColor" stroke-width="1" opacity="0.15"></line>
+          <text x="362.5" y="270.0" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="10" fill="currentColor">0.95</text>
+          <line x1="420.0" y1="50.0" x2="420.0" y2="254.0" stroke="currentColor" stroke-width="1" opacity="0.15"></line>
+          <text x="420.0" y="270.0" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="10" fill="currentColor">1.00</text>
+          <line x1="342.1" y1="64.0" x2="400.4" y2="64.0" stroke="var(--signal)" stroke-width="1.2" opacity="0.6"></line>
+          <line x1="286.5" y1="64.0" x2="371.3" y2="64.0" stroke="var(--signal)" stroke-width="1" stroke-dasharray="2 2"></line>
+          <circle cx="286.5" cy="64.0" r="4" fill="var(--bg)" stroke="var(--signal)" stroke-width="1.5"></circle>
+          <circle cx="371.3" cy="64.0" r="4" fill="var(--signal)"></circle>
+          <line x1="363.4" y1="98.0" x2="415.7" y2="98.0" stroke="var(--signal)" stroke-width="1.2" opacity="0.6"></line>
+          <line x1="287.2" y1="98.0" x2="389.6" y2="98.0" stroke="var(--signal)" stroke-width="1" stroke-dasharray="2 2"></line>
+          <circle cx="287.2" cy="98.0" r="4" fill="var(--bg)" stroke="var(--signal)" stroke-width="1.5"></circle>
+          <circle cx="389.6" cy="98.0" r="4" fill="var(--signal)"></circle>
+          <line x1="403.1" y1="132.0" x2="420.0" y2="132.0" stroke="var(--signal)" stroke-width="1.2" opacity="0.6"></line>
+          <line x1="383.0" y1="132.0" x2="413.8" y2="132.0" stroke="var(--signal)" stroke-width="1" stroke-dasharray="2 2"></line>
+          <circle cx="383.0" cy="132.0" r="4" fill="var(--bg)" stroke="var(--signal)" stroke-width="1.5"></circle>
+          <circle cx="413.8" cy="132.0" r="4" fill="var(--signal)"></circle>
+          <line x1="214.8" y1="166.0" x2="409.9" y2="166.0" stroke="var(--ember)" stroke-width="1.2" opacity="0.6"></line>
+          <line x1="306.3" y1="166.0" x2="312.4" y2="166.0" stroke="var(--ember)" stroke-width="1" stroke-dasharray="2 2"></line>
+          <circle cx="306.3" cy="166.0" r="4" fill="var(--bg)" stroke="var(--ember)" stroke-width="1.5"></circle>
+          <circle cx="312.4" cy="166.0" r="4" fill="var(--ember)"></circle>
+          <line x1="217.9" y1="200.0" x2="382.8" y2="200.0" stroke="var(--ember)" stroke-width="1.2" opacity="0.6"></line>
+          <line x1="292.0" y1="200.0" x2="300.4" y2="200.0" stroke="var(--ember)" stroke-width="1" stroke-dasharray="2 2"></line>
+          <circle cx="292.0" cy="200.0" r="4" fill="var(--bg)" stroke="var(--ember)" stroke-width="1.5"></circle>
+          <circle cx="300.4" cy="200.0" r="4" fill="var(--ember)"></circle>
+          <line x1="358.0" y1="234.0" x2="420.0" y2="234.0" stroke="var(--ember)" stroke-width="1.2" opacity="0.6"></line>
+          <line x1="386.8" y1="234.0" x2="396.4" y2="234.0" stroke="var(--ember)" stroke-width="1" stroke-dasharray="2 2"></line>
+          <circle cx="386.8" cy="234.0" r="4" fill="var(--bg)" stroke="var(--ember)" stroke-width="1.5"></circle>
+          <circle cx="396.4" cy="234.0" r="4" fill="var(--ember)"></circle>
+          <text x="460.0" y="22.0" font-family="Archivo, sans-serif" font-size="13" fill="var(--ink)" font-weight="600">False alarms per hour</text>
+          <line x1="460.0" y1="50.0" x2="460.0" y2="254.0" stroke="currentColor" stroke-width="1" opacity="0.15"></line>
+          <text x="460.0" y="270.0" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="10" fill="currentColor">0</text>
+          <line x1="517.5" y1="50.0" x2="517.5" y2="254.0" stroke="currentColor" stroke-width="1" opacity="0.15"></line>
+          <text x="517.5" y="270.0" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="10" fill="currentColor">25</text>
+          <line x1="575.0" y1="50.0" x2="575.0" y2="254.0" stroke="currentColor" stroke-width="1" opacity="0.15"></line>
+          <text x="575.0" y="270.0" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="10" fill="currentColor">50</text>
+          <line x1="632.5" y1="50.0" x2="632.5" y2="254.0" stroke="currentColor" stroke-width="1" opacity="0.15"></line>
+          <text x="632.5" y="270.0" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="10" fill="currentColor">75</text>
+          <line x1="690.0" y1="50.0" x2="690.0" y2="254.0" stroke="currentColor" stroke-width="1" opacity="0.15"></line>
+          <text x="690.0" y="270.0" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="10" fill="currentColor">100</text>
+          <line x1="466.6" y1="64.0" x2="473.4" y2="64.0" stroke="var(--signal)" stroke-width="1.2" opacity="0.6"></line>
+          <line x1="467.7" y1="64.0" x2="470.0" y2="64.0" stroke="var(--signal)" stroke-width="1" stroke-dasharray="2 2"></line>
+          <circle cx="467.7" cy="64.0" r="4" fill="var(--bg)" stroke="var(--signal)" stroke-width="1.5"></circle>
+          <circle cx="470.0" cy="64.0" r="4" fill="var(--signal)"></circle>
+          <line x1="466.2" y1="98.0" x2="472.1" y2="98.0" stroke="var(--signal)" stroke-width="1.2" opacity="0.6"></line>
+          <line x1="467.9" y1="98.0" x2="469.2" y2="98.0" stroke="var(--signal)" stroke-width="1" stroke-dasharray="2 2"></line>
+          <circle cx="467.9" cy="98.0" r="4" fill="var(--bg)" stroke="var(--signal)" stroke-width="1.5"></circle>
+          <circle cx="469.2" cy="98.0" r="4" fill="var(--signal)"></circle>
+          <line x1="480.4" y1="132.0" x2="494.6" y2="132.0" stroke="var(--signal)" stroke-width="1.2" opacity="0.6"></line>
+          <line x1="479.6" y1="132.0" x2="487.5" y2="132.0" stroke="var(--signal)" stroke-width="1" stroke-dasharray="2 2"></line>
+          <circle cx="479.6" cy="132.0" r="4" fill="var(--bg)" stroke="var(--signal)" stroke-width="1.5"></circle>
+          <circle cx="487.5" cy="132.0" r="4" fill="var(--signal)"></circle>
+          <line x1="491.8" y1="166.0" x2="538.3" y2="166.0" stroke="var(--ember)" stroke-width="1.2" opacity="0.6"></line>
+          <line x1="468.6" y1="166.0" x2="515.1" y2="166.0" stroke="var(--ember)" stroke-width="1" stroke-dasharray="2 2"></line>
+          <circle cx="468.6" cy="166.0" r="4" fill="var(--bg)" stroke="var(--ember)" stroke-width="1.5"></circle>
+          <circle cx="515.1" cy="166.0" r="4" fill="var(--ember)"></circle>
+          <line x1="483.6" y1="200.0" x2="527.6" y2="200.0" stroke="var(--ember)" stroke-width="1.2" opacity="0.6"></line>
+          <line x1="467.6" y1="200.0" x2="505.6" y2="200.0" stroke="var(--ember)" stroke-width="1" stroke-dasharray="2 2"></line>
+          <circle cx="467.6" cy="200.0" r="4" fill="var(--bg)" stroke="var(--ember)" stroke-width="1.5"></circle>
+          <circle cx="505.6" cy="200.0" r="4" fill="var(--ember)"></circle>
+          <line x1="560.5" y1="234.0" x2="679.2" y2="234.0" stroke="var(--ember)" stroke-width="1.2" opacity="0.6"></line>
+          <line x1="488.4" y1="234.0" x2="619.8" y2="234.0" stroke="var(--ember)" stroke-width="1" stroke-dasharray="2 2"></line>
+          <circle cx="488.4" cy="234.0" r="4" fill="var(--bg)" stroke="var(--ember)" stroke-width="1.5"></circle>
+          <circle cx="619.8" cy="234.0" r="4" fill="var(--ember)"></circle>
+          <text x="190.0" y="296.0" font-family="IBM Plex Mono, monospace" font-size="9.5" fill="var(--ink-3)">hollow: development (selected maximum) · filled: test split, mean ± SD</text>
+        </svg>
+      </div>
+      <figcaption>Development against test split for each pipeline. The U-Net pipelines keep their development numbers on the test animals; the CatBoost pipelines keep their sensitivity, but their false alarms rise. Run <code>26b2f652…</code>.</figcaption>
+    </figure>
+<!-- /block:fig-dev-test -->
+  </section>
+
+  <section id="comparisons">
+    <h2>Comparisons on the test split</h2>
+    <p class="lede">
+      Three questions, in pairs. Family: is the U-Net better than CatBoost? Model: did
+      tuning the model help, with each model at its own frozen setting? Post-processing: what
+      does the frozen setting add over the provisional one, for the same model?
+    </p>
+<!-- block:comparisons-test -->
+    <div class="tablewrap">
+      <table class="plain">
+        <thead><tr><th>metric</th><th class="num">mean a</th><th class="num">mean b</th><th class="num">a − b</th><th class="num">n</th><th class="num">n ≠ 0</th><th class="num">paired signed-rank</th></tr></thead>
+        <tbody>
+          <tr class="group"><td colspan="8">U-Net c27 · frozen (a) against CatBoost c26 · frozen (b)</td></tr>
+          <tr><td>event sensitivity <small>(headline)</small></td><td class="num">0.958</td><td class="num">0.906</td><td class="num">+0.051</td><td class="num">10</td><td class="num">8</td><td class="num">p = 0.016</td></tr>
+          <tr><td>false alarms / h <small>(headline)</small></td><td class="num">4.4</td><td class="num">23.9</td><td class="num">−19.6</td><td class="num">10</td><td class="num">10</td><td class="num">p = 0.002</td></tr>
+          <tr><td>event F1 <small>(stage-2 ranking)</small></td><td class="num">0.909</td><td class="num">0.680</td><td class="num">+0.230</td><td class="num">10</td><td class="num">10</td><td class="num">p = 0.002</td></tr>
+          <tr><td>event precision <small>(diagnostic)</small></td><td class="num">0.868</td><td class="num">0.559</td><td class="num">+0.309</td><td class="num">10</td><td class="num">10</td><td class="num">p = 0.002</td></tr>
+          <tr><td>sample F1 <small>(benchmark)</small></td><td class="num">0.745</td><td class="num">0.438</td><td class="num">+0.307</td><td class="num">10</td><td class="num">10</td><td class="num">p = 0.002</td></tr>
+          <tr><td>sample precision <small>(benchmark)</small></td><td class="num">0.603</td><td class="num">0.299</td><td class="num">+0.304</td><td class="num">10</td><td class="num">10</td><td class="num">p = 0.002</td></tr>
+          <tr><td>sample recall <small>(benchmark)</small></td><td class="num">0.983</td><td class="num">0.956</td><td class="num">+0.028</td><td class="num">10</td><td class="num">10</td><td class="num">p = 0.014</td></tr>
+          <tr><td>Cohen's κ <small>(agreement, 1 annotator)</small></td><td class="num">0.730</td><td class="num">0.397</td><td class="num">+0.333</td><td class="num">10</td><td class="num">10</td><td class="num">p = 0.002</td></tr>
+          <tr class="group"><td colspan="8">U-Net c27 · frozen (a) against U-Net untuned · frozen (b)</td></tr>
+          <tr><td>event sensitivity <small>(headline)</small></td><td class="num">0.958</td><td class="num">0.974</td><td class="num">−0.016</td><td class="num">10</td><td class="num">9</td><td class="num">p = 0.012</td></tr>
+          <tr><td>false alarms / h <small>(headline)</small></td><td class="num">4.4</td><td class="num">4.0</td><td class="num">+0.4</td><td class="num">10</td><td class="num">10</td><td class="num">p = 0.432 <span class="noise">inside the noise</span></td></tr>
+          <tr><td>event F1 <small>(stage-2 ranking)</small></td><td class="num">0.909</td><td class="num">0.925</td><td class="num">−0.015</td><td class="num">10</td><td class="num">10</td><td class="num">p = 0.049</td></tr>
+          <tr><td>event precision <small>(diagnostic)</small></td><td class="num">0.868</td><td class="num">0.882</td><td class="num">−0.014</td><td class="num">10</td><td class="num">10</td><td class="num">p = 0.275 <span class="noise">inside the noise</span></td></tr>
+          <tr><td>sample F1 <small>(benchmark)</small></td><td class="num">0.745</td><td class="num">0.867</td><td class="num">−0.122</td><td class="num">10</td><td class="num">10</td><td class="num">p = 0.002</td></tr>
+          <tr><td>sample precision <small>(benchmark)</small></td><td class="num">0.603</td><td class="num">0.785</td><td class="num">−0.182</td><td class="num">10</td><td class="num">10</td><td class="num">p = 0.002</td></tr>
+          <tr><td>sample recall <small>(benchmark)</small></td><td class="num">0.983</td><td class="num">0.972</td><td class="num">+0.012</td><td class="num">10</td><td class="num">10</td><td class="num">p = 0.027</td></tr>
+          <tr><td>Cohen's κ <small>(agreement, 1 annotator)</small></td><td class="num">0.730</td><td class="num">0.860</td><td class="num">−0.130</td><td class="num">10</td><td class="num">10</td><td class="num">p = 0.002</td></tr>
+          <tr><td>AUPRC <small>(diagnostic, within family)</small></td><td class="num">0.975</td><td class="num">0.967</td><td class="num">+0.009</td><td class="num">10</td><td class="num">10</td><td class="num">p = 0.193 <span class="noise">inside the noise</span></td></tr>
+          <tr class="group"><td colspan="8">CatBoost c26 · frozen (a) against CatBoost untuned · frozen (b)</td></tr>
+          <tr><td>event sensitivity <small>(headline)</small></td><td class="num">0.906</td><td class="num">0.896</td><td class="num">+0.010</td><td class="num">10</td><td class="num">8</td><td class="num">p = 0.242 <span class="noise">inside the noise</span></td></tr>
+          <tr><td>false alarms / h <small>(headline)</small></td><td class="num">23.9</td><td class="num">19.8</td><td class="num">+4.1</td><td class="num">10</td><td class="num">10</td><td class="num">p = 0.002</td></tr>
+          <tr><td>event F1 <small>(stage-2 ranking)</small></td><td class="num">0.680</td><td class="num">0.709</td><td class="num">−0.029</td><td class="num">10</td><td class="num">10</td><td class="num">p = 0.002</td></tr>
+          <tr><td>event precision <small>(diagnostic)</small></td><td class="num">0.559</td><td class="num">0.604</td><td class="num">−0.045</td><td class="num">10</td><td class="num">10</td><td class="num">p = 0.002</td></tr>
+          <tr><td>sample F1 <small>(benchmark)</small></td><td class="num">0.438</td><td class="num">0.504</td><td class="num">−0.067</td><td class="num">10</td><td class="num">10</td><td class="num">p = 0.002</td></tr>
+          <tr><td>sample precision <small>(benchmark)</small></td><td class="num">0.299</td><td class="num">0.364</td><td class="num">−0.065</td><td class="num">10</td><td class="num">10</td><td class="num">p = 0.002</td></tr>
+          <tr><td>sample recall <small>(benchmark)</small></td><td class="num">0.956</td><td class="num">0.940</td><td class="num">+0.016</td><td class="num">10</td><td class="num">10</td><td class="num">p = 0.105 <span class="noise">inside the noise</span></td></tr>
+          <tr><td>Cohen's κ <small>(agreement, 1 annotator)</small></td><td class="num">0.397</td><td class="num">0.471</td><td class="num">−0.074</td><td class="num">10</td><td class="num">10</td><td class="num">p = 0.002</td></tr>
+          <tr><td>AUPRC <small>(diagnostic, within family)</small></td><td class="num">0.834</td><td class="num">0.702</td><td class="num">+0.132</td><td class="num">10</td><td class="num">10</td><td class="num">p = 0.002</td></tr>
+          <tr class="group"><td colspan="8">U-Net c27 · frozen (a) against U-Net c27 · provisional (b)</td></tr>
+          <tr><td>event sensitivity <small>(headline)</small></td><td class="num">0.958</td><td class="num">0.995</td><td class="num">−0.037</td><td class="num">10</td><td class="num">9</td><td class="num">p = 0.004</td></tr>
+          <tr><td>false alarms / h <small>(headline)</small></td><td class="num">4.4</td><td class="num">12.0</td><td class="num">−7.6</td><td class="num">10</td><td class="num">10</td><td class="num">p = 0.002</td></tr>
+          <tr><td>event F1 <small>(stage-2 ranking)</small></td><td class="num">0.909</td><td class="num">0.832</td><td class="num">+0.078</td><td class="num">10</td><td class="num">10</td><td class="num">p = 0.002</td></tr>
+          <tr><td>event precision <small>(diagnostic)</small></td><td class="num">0.868</td><td class="num">0.718</td><td class="num">+0.150</td><td class="num">10</td><td class="num">10</td><td class="num">p = 0.002</td></tr>
+          <tr><td>sample F1 <small>(benchmark)</small></td><td class="num">0.745</td><td class="num">0.778</td><td class="num">−0.034</td><td class="num">10</td><td class="num">10</td><td class="num">p = 0.002</td></tr>
+          <tr><td>sample precision <small>(benchmark)</small></td><td class="num">0.603</td><td class="num">0.645</td><td class="num">−0.041</td><td class="num">10</td><td class="num">10</td><td class="num">p = 0.002</td></tr>
+          <tr><td>sample recall <small>(benchmark)</small></td><td class="num">0.983</td><td class="num">0.994</td><td class="num">−0.010</td><td class="num">10</td><td class="num">10</td><td class="num">p = 0.004</td></tr>
+          <tr><td>Cohen's κ <small>(agreement, 1 annotator)</small></td><td class="num">0.730</td><td class="num">0.766</td><td class="num">−0.036</td><td class="num">10</td><td class="num">10</td><td class="num">p = 0.002</td></tr>
+          <tr class="group"><td colspan="8">CatBoost c26 · frozen (a) against CatBoost c26 · provisional (b)</td></tr>
+          <tr><td>event sensitivity <small>(headline)</small></td><td class="num">0.906</td><td class="num">0.979</td><td class="num">−0.073</td><td class="num">10</td><td class="num">10</td><td class="num">p = 0.002</td></tr>
+          <tr><td>false alarms / h <small>(headline)</small></td><td class="num">23.9</td><td class="num">69.5</td><td class="num">−45.6</td><td class="num">10</td><td class="num">10</td><td class="num">p = 0.002</td></tr>
+          <tr><td>event F1 <small>(stage-2 ranking)</small></td><td class="num">0.680</td><td class="num">0.484</td><td class="num">+0.196</td><td class="num">10</td><td class="num">10</td><td class="num">p = 0.002</td></tr>
+          <tr><td>event precision <small>(diagnostic)</small></td><td class="num">0.559</td><td class="num">0.334</td><td class="num">+0.225</td><td class="num">10</td><td class="num">10</td><td class="num">p = 0.002</td></tr>
+          <tr><td>sample F1 <small>(benchmark)</small></td><td class="num">0.438</td><td class="num">0.570</td><td class="num">−0.132</td><td class="num">10</td><td class="num">10</td><td class="num">p = 0.002</td></tr>
+          <tr><td>sample precision <small>(benchmark)</small></td><td class="num">0.299</td><td class="num">0.430</td><td class="num">−0.131</td><td class="num">10</td><td class="num">10</td><td class="num">p = 0.002</td></tr>
+          <tr><td>sample recall <small>(benchmark)</small></td><td class="num">0.956</td><td class="num">0.946</td><td class="num">+0.010</td><td class="num">10</td><td class="num">10</td><td class="num">p = 0.084 <span class="noise">inside the noise</span></td></tr>
+          <tr><td>Cohen's κ <small>(agreement, 1 annotator)</small></td><td class="num">0.397</td><td class="num">0.543</td><td class="num">−0.146</td><td class="num">10</td><td class="num">10</td><td class="num">p = 0.002</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="note">Reporting only: nothing was chosen from these. Each row is a paired
+      signed-rank test across the 10 test animals; "n ≠ 0" counts the animals whose
+      difference is not zero. AUPRC is absent where the two sides compute it on different
+      rows (family) or on the same trace (post-processing). Run <code>26b2f6522e6149a38d6b2949080aee41</code>.</p>
+<!-- /block:comparisons-test -->
+<!-- block:fig-postprocessing -->
+    <figure>
+      <div class="scroller">
+        <svg viewBox="0 0 720 400" role="img"
+             aria-label="Post-processing effect: event sensitivity against false alarms per hour, arrows from the provisional to the frozen setting, development dashed and test solid, per family.">
+          <text x="40.0" y="22.0" font-family="Archivo, sans-serif" font-size="13" fill="var(--ink)" font-weight="600">Provisional → frozen setting, per family (means)</text>
+          <line x1="120.0" y1="320.0" x2="660.0" y2="320.0" stroke="currentColor" stroke-width="1" opacity="0.15"></line>
+          <text x="114.0" y="323.5" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="10" fill="currentColor">0.85</text>
+          <line x1="120.0" y1="233.3" x2="660.0" y2="233.3" stroke="currentColor" stroke-width="1" opacity="0.15"></line>
+          <text x="114.0" y="236.8" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="10" fill="currentColor">0.90</text>
+          <line x1="120.0" y1="146.7" x2="660.0" y2="146.7" stroke="currentColor" stroke-width="1" opacity="0.15"></line>
+          <text x="114.0" y="150.2" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="10" fill="currentColor">0.95</text>
+          <line x1="120.0" y1="60.0" x2="660.0" y2="60.0" stroke="currentColor" stroke-width="1" opacity="0.15"></line>
+          <text x="114.0" y="63.5" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="10" fill="currentColor">1.00</text>
+          <text x="120.0" y="338.0" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="10" fill="currentColor">0</text>
+          <text x="255.0" y="338.0" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="10" fill="currentColor">20</text>
+          <text x="390.0" y="338.0" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="10" fill="currentColor">40</text>
+          <text x="525.0" y="338.0" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="10" fill="currentColor">60</text>
+          <text x="660.0" y="338.0" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="10" fill="currentColor">80</text>
+          <text x="390.0" y="356.0" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="10" fill="var(--ink-3)">false alarms per hour</text>
+          <text x="120.0" y="46.0" font-family="IBM Plex Mono, monospace" font-size="10" fill="var(--ink-3)">event sensitivity</text>
+          <line x1="177.4" y1="115.8" x2="142.7" y2="261.2" stroke="var(--signal)" stroke-width="1.6" stroke-dasharray="4 3"></line>
+          <polygon points="142.7,261.2 141.4,253.3 147.4,254.8" fill="var(--signal)"></polygon>
+          <circle cx="177.4" cy="115.8" r="3.5" fill="var(--bg)" stroke="var(--signal)" stroke-width="1.5"></circle>
+          <text x="170.4" y="119.8" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="9.5" fill="var(--signal)">U-Net c27, development</text>
+          <line x1="200.7" y1="69.4" x2="149.5" y2="133.4" stroke="var(--signal)" stroke-width="1.6"></line>
+          <polygon points="149.5,133.4 151.6,125.7 156.5,129.6" fill="var(--signal)"></polygon>
+          <circle cx="200.7" cy="69.4" r="3.5" fill="var(--bg)" stroke="var(--signal)" stroke-width="1.5"></circle>
+          <text x="207.7" y="73.4" font-family="IBM Plex Mono, monospace" font-size="9.5" fill="var(--signal)">U-Net c27, test</text>
+          <line x1="203.4" y1="110.1" x2="145.2" y2="231.4" stroke="var(--ember)" stroke-width="1.6" stroke-dasharray="4 3"></line>
+          <polygon points="145.2,231.4 145.5,223.4 151.2,226.1" fill="var(--ember)"></polygon>
+          <circle cx="203.4" cy="110.1" r="3.5" fill="var(--bg)" stroke="var(--ember)" stroke-width="1.5"></circle>
+          <text x="210.4" y="114.1" font-family="IBM Plex Mono, monospace" font-size="9.5" fill="var(--ember)">CatBoost c26, development</text>
+          <line x1="589.1" y1="95.6" x2="281.6" y2="222.2" stroke="var(--ember)" stroke-width="1.6"></line>
+          <polygon points="281.6,222.2 287.2,216.6 289.6,222.3" fill="var(--ember)"></polygon>
+          <circle cx="589.1" cy="95.6" r="3.5" fill="var(--bg)" stroke="var(--ember)" stroke-width="1.5"></circle>
+          <text x="596.1" y="99.6" font-family="IBM Plex Mono, monospace" font-size="9.5" fill="var(--ember)">CatBoost c26, test</text>
+          <text x="120.0" y="378.0" font-family="IBM Plex Mono, monospace" font-size="9.5" fill="var(--ink-3)">hollow circle: provisional setting · arrowhead: frozen setting</text>
+          <text x="120.0" y="392.0" font-family="IBM Plex Mono, monospace" font-size="9.5" fill="var(--ink-3)">dashed: development (nested, selected maxima) · solid: test split</text>
+        </svg>
+      </div>
+      <figcaption>The frozen setting trades a little sensitivity for far fewer false alarms, in both families and on both sets of animals. Development: nested results, runs <code>20262410…</code> and <code>57893aad…</code>; test: run <code>26b2f652…</code>.</figcaption>
+    </figure>
+<!-- /block:fig-postprocessing -->
+  </section>
+
+  <section id="development">
+    <h2>The same questions in development</h2>
+    <p class="lede">
+      The development comparisons that the choices were made from, from the two stage-2
+      searches. They include the seizure-burden error, which cannot be measured on the test
+      split.
+    </p>
+<!-- block:comparisons-dev -->
+    <div class="tablewrap">
+      <table class="plain">
+        <thead><tr><th>metric</th><th class="num">mean a</th><th class="num">mean b</th><th class="num">a − b</th><th class="num">n</th><th class="num">n ≠ 0</th><th class="num">paired signed-rank</th></tr></thead>
+        <tbody>
+          <tr class="group"><td colspan="8">U-Net c27 · frozen (nested) (a) against CatBoost c26 · frozen (nested) (b)</td></tr>
+          <tr><td>event sensitivity <small>(headline)</small></td><td class="num">0.884</td><td class="num">0.901</td><td class="num">−0.017</td><td class="num">8</td><td class="num">8</td><td class="num">p = 0.945 <span class="noise">inside the noise</span></td></tr>
+          <tr><td>false alarms / h <small>(headline)</small></td><td class="num">3.4</td><td class="num">3.7</td><td class="num">−0.4</td><td class="num">8</td><td class="num">8</td><td class="num">p = 0.742 <span class="noise">inside the noise</span></td></tr>
+          <tr><td>event F1 <small>(stage-2 ranking)</small></td><td class="num">0.856</td><td class="num">0.858</td><td class="num">−0.002</td><td class="num">8</td><td class="num">8</td><td class="num">p = 0.945 <span class="noise">inside the noise</span></td></tr>
+          <tr><td>burden error <small>(lab deliverable)</small></td><td class="num">−0.8</td><td class="num">−0.2</td><td class="num">−0.6</td><td class="num">8</td><td class="num">8</td><td class="num">p = 1.000 <span class="noise">inside the noise</span></td></tr>
+          <tr><td>|burden error| <small>(lab deliverable)</small></td><td class="num">4.6</td><td class="num">5.0</td><td class="num">−0.3</td><td class="num">8</td><td class="num">8</td><td class="num">p = 0.461 <span class="noise">inside the noise</span></td></tr>
+          <tr class="group"><td colspan="8">U-Net c27 · frozen (nested) (a) against U-Net untuned · frozen (nested) (b)</td></tr>
+          <tr><td>event sensitivity <small>(headline)</small></td><td class="num">0.884</td><td class="num">0.885</td><td class="num">−0.001</td><td class="num">8</td><td class="num">8</td><td class="num">p = 0.547 <span class="noise">inside the noise</span></td></tr>
+          <tr><td>false alarms / h <small>(headline)</small></td><td class="num">3.4</td><td class="num">3.4</td><td class="num">−0.1</td><td class="num">8</td><td class="num">8</td><td class="num">p = 1.000 <span class="noise">inside the noise</span></td></tr>
+          <tr><td>event F1 <small>(stage-2 ranking)</small></td><td class="num">0.856</td><td class="num">0.858</td><td class="num">−0.003</td><td class="num">8</td><td class="num">8</td><td class="num">p = 0.641 <span class="noise">inside the noise</span></td></tr>
+          <tr><td>burden error <small>(lab deliverable)</small></td><td class="num">−0.8</td><td class="num">−0.1</td><td class="num">−0.7</td><td class="num">8</td><td class="num">8</td><td class="num">p = 0.250 <span class="noise">inside the noise</span></td></tr>
+          <tr><td>|burden error| <small>(lab deliverable)</small></td><td class="num">4.6</td><td class="num">4.3</td><td class="num">+0.4</td><td class="num">8</td><td class="num">8</td><td class="num">p = 0.641 <span class="noise">inside the noise</span></td></tr>
+          <tr class="group"><td colspan="8">U-Net c27 · provisional (a) against U-Net untuned · provisional (b)</td></tr>
+          <tr><td>event sensitivity <small>(headline)</small></td><td class="num">0.968</td><td class="num">0.983</td><td class="num">−0.016</td><td class="num">8</td><td class="num">7</td><td class="num">p = 0.047</td></tr>
+          <tr><td>false alarms / h <small>(headline)</small></td><td class="num">8.5</td><td class="num">15.3</td><td class="num">−6.8</td><td class="num">8</td><td class="num">8</td><td class="num">p = 0.008</td></tr>
+          <tr><td>event F1 <small>(stage-2 ranking)</small></td><td class="num">0.818</td><td class="num">0.743</td><td class="num">+0.075</td><td class="num">8</td><td class="num">8</td><td class="num">p = 0.008</td></tr>
+          <tr><td>burden error <small>(lab deliverable)</small></td><td class="num">7.9</td><td class="num">15.6</td><td class="num">−7.7</td><td class="num">8</td><td class="num">8</td><td class="num">p = 0.008</td></tr>
+          <tr><td>|burden error| <small>(lab deliverable)</small></td><td class="num">8.4</td><td class="num">15.6</td><td class="num">−7.2</td><td class="num">8</td><td class="num">8</td><td class="num">p = 0.008</td></tr>
+          <tr class="group"><td colspan="8">U-Net c27 · frozen (nested) (a) against U-Net c27 · provisional (b)</td></tr>
+          <tr><td>event sensitivity <small>(headline)</small></td><td class="num">0.884</td><td class="num">0.968</td><td class="num">−0.084</td><td class="num">8</td><td class="num">8</td><td class="num">p = 0.008</td></tr>
+          <tr><td>false alarms / h <small>(headline)</small></td><td class="num">3.4</td><td class="num">8.5</td><td class="num">−5.1</td><td class="num">8</td><td class="num">8</td><td class="num">p = 0.008</td></tr>
+          <tr><td>event F1 <small>(stage-2 ranking)</small></td><td class="num">0.856</td><td class="num">0.818</td><td class="num">+0.038</td><td class="num">8</td><td class="num">8</td><td class="num">p = 0.195 <span class="noise">inside the noise</span></td></tr>
+          <tr><td>burden error <small>(lab deliverable)</small></td><td class="num">−0.8</td><td class="num">7.9</td><td class="num">−8.7</td><td class="num">8</td><td class="num">8</td><td class="num">p = 0.008</td></tr>
+          <tr><td>|burden error| <small>(lab deliverable)</small></td><td class="num">4.6</td><td class="num">8.4</td><td class="num">−3.7</td><td class="num">8</td><td class="num">8</td><td class="num">p = 0.109 <span class="noise">inside the noise</span></td></tr>
+          <tr class="group"><td colspan="8">U-Net untuned · frozen (nested) (a) against U-Net untuned · provisional (b)</td></tr>
+          <tr><td>event sensitivity <small>(headline)</small></td><td class="num">0.885</td><td class="num">0.983</td><td class="num">−0.099</td><td class="num">8</td><td class="num">8</td><td class="num">p = 0.008</td></tr>
+          <tr><td>false alarms / h <small>(headline)</small></td><td class="num">3.4</td><td class="num">15.3</td><td class="num">−11.9</td><td class="num">8</td><td class="num">8</td><td class="num">p = 0.008</td></tr>
+          <tr><td>event F1 <small>(stage-2 ranking)</small></td><td class="num">0.858</td><td class="num">0.743</td><td class="num">+0.116</td><td class="num">8</td><td class="num">8</td><td class="num">p = 0.039</td></tr>
+          <tr><td>burden error <small>(lab deliverable)</small></td><td class="num">−0.1</td><td class="num">15.6</td><td class="num">−15.6</td><td class="num">8</td><td class="num">8</td><td class="num">p = 0.008</td></tr>
+          <tr><td>|burden error| <small>(lab deliverable)</small></td><td class="num">4.3</td><td class="num">15.6</td><td class="num">−11.3</td><td class="num">8</td><td class="num">8</td><td class="num">p = 0.023</td></tr>
+          <tr class="group"><td colspan="8">CatBoost c26 · frozen (nested) (a) against CatBoost untuned · frozen (nested) (b)</td></tr>
+          <tr><td>event sensitivity <small>(headline)</small></td><td class="num">0.901</td><td class="num">0.889</td><td class="num">+0.012</td><td class="num">8</td><td class="num">8</td><td class="num">p = 0.148 <span class="noise">inside the noise</span></td></tr>
+          <tr><td>false alarms / h <small>(headline)</small></td><td class="num">3.7</td><td class="num">3.3</td><td class="num">+0.4</td><td class="num">8</td><td class="num">8</td><td class="num">p = 0.008</td></tr>
+          <tr><td>event F1 <small>(stage-2 ranking)</small></td><td class="num">0.858</td><td class="num">0.860</td><td class="num">−0.001</td><td class="num">8</td><td class="num">8</td><td class="num">p = 0.742 <span class="noise">inside the noise</span></td></tr>
+          <tr><td>burden error <small>(lab deliverable)</small></td><td class="num">−0.2</td><td class="num">−0.9</td><td class="num">+0.8</td><td class="num">8</td><td class="num">8</td><td class="num">p = 0.023</td></tr>
+          <tr><td>|burden error| <small>(lab deliverable)</small></td><td class="num">5.0</td><td class="num">5.0</td><td class="num">+0.0</td><td class="num">8</td><td class="num">8</td><td class="num">p = 0.742 <span class="noise">inside the noise</span></td></tr>
+          <tr class="group"><td colspan="8">CatBoost c26 · provisional (a) against CatBoost untuned · provisional (b)</td></tr>
+          <tr><td>event sensitivity <small>(headline)</small></td><td class="num">0.971</td><td class="num">0.927</td><td class="num">+0.044</td><td class="num">8</td><td class="num">8</td><td class="num">p = 0.008</td></tr>
+          <tr><td>false alarms / h <small>(headline)</small></td><td class="num">12.4</td><td class="num">5.5</td><td class="num">+6.8</td><td class="num">8</td><td class="num">8</td><td class="num">p = 0.008</td></tr>
+          <tr><td>event F1 <small>(stage-2 ranking)</small></td><td class="num">0.764</td><td class="num">0.842</td><td class="num">−0.078</td><td class="num">8</td><td class="num">8</td><td class="num">p = 0.008</td></tr>
+          <tr><td>burden error <small>(lab deliverable)</small></td><td class="num">12.0</td><td class="num">4.1</td><td class="num">+7.9</td><td class="num">8</td><td class="num">8</td><td class="num">p = 0.008</td></tr>
+          <tr><td>|burden error| <small>(lab deliverable)</small></td><td class="num">12.0</td><td class="num">4.8</td><td class="num">+7.2</td><td class="num">8</td><td class="num">8</td><td class="num">p = 0.008</td></tr>
+          <tr class="group"><td colspan="8">CatBoost c26 · frozen (nested) (a) against CatBoost c26 · provisional (b)</td></tr>
+          <tr><td>event sensitivity <small>(headline)</small></td><td class="num">0.901</td><td class="num">0.971</td><td class="num">−0.070</td><td class="num">8</td><td class="num">8</td><td class="num">p = 0.008</td></tr>
+          <tr><td>false alarms / h <small>(headline)</small></td><td class="num">3.7</td><td class="num">12.4</td><td class="num">−8.6</td><td class="num">8</td><td class="num">8</td><td class="num">p = 0.008</td></tr>
+          <tr><td>event F1 <small>(stage-2 ranking)</small></td><td class="num">0.858</td><td class="num">0.764</td><td class="num">+0.095</td><td class="num">8</td><td class="num">8</td><td class="num">p = 0.008</td></tr>
+          <tr><td>burden error <small>(lab deliverable)</small></td><td class="num">−0.2</td><td class="num">12.0</td><td class="num">−12.2</td><td class="num">8</td><td class="num">8</td><td class="num">p = 0.008</td></tr>
+          <tr><td>|burden error| <small>(lab deliverable)</small></td><td class="num">5.0</td><td class="num">12.0</td><td class="num">−7.0</td><td class="num">8</td><td class="num">8</td><td class="num">p = 0.008</td></tr>
+          <tr class="group"><td colspan="8">CatBoost untuned · frozen (nested) (a) against CatBoost untuned · provisional (b)</td></tr>
+          <tr><td>event sensitivity <small>(headline)</small></td><td class="num">0.889</td><td class="num">0.927</td><td class="num">−0.038</td><td class="num">8</td><td class="num">8</td><td class="num">p = 0.008</td></tr>
+          <tr><td>false alarms / h <small>(headline)</small></td><td class="num">3.3</td><td class="num">5.5</td><td class="num">−2.2</td><td class="num">8</td><td class="num">8</td><td class="num">p = 0.008</td></tr>
+          <tr><td>event F1 <small>(stage-2 ranking)</small></td><td class="num">0.860</td><td class="num">0.842</td><td class="num">+0.018</td><td class="num">8</td><td class="num">8</td><td class="num">p = 0.250 <span class="noise">inside the noise</span></td></tr>
+          <tr><td>burden error <small>(lab deliverable)</small></td><td class="num">−0.9</td><td class="num">4.1</td><td class="num">−5.0</td><td class="num">8</td><td class="num">8</td><td class="num">p = 0.008</td></tr>
+          <tr><td>|burden error| <small>(lab deliverable)</small></td><td class="num">5.0</td><td class="num">4.8</td><td class="num">+0.2</td><td class="num">8</td><td class="num">8</td><td class="num">p = 0.945 <span class="noise">inside the noise</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="note">Development: paired signed-rank tests across the 8 training animals, on
+      nested results (each fold's setting chosen on the other 7 animals). The candidates
+      themselves were chosen on all 8, so these are selected maxima. Runs
+      <code>202624107f12418692eec3a87967f4a1</code> (U-Net, and U-Net against CatBoost) and <code>57893aad8b034010b75610bd9bc8b35b</code>
+      (CatBoost).</p>
+<!-- /block:comparisons-dev -->
+  </section>
+
+  <section id="burden">
+    <h2>Seizure burden (development only)</h2>
+    <p class="lede">
+      The number a lab would use is how many seizures per hour an animal has. Burden error is
+      predicted minus annotated events per hour, per animal. It is reported for the training
+      animals only, for the reason given above.
+    </p>
+<!-- block:burden -->
+    <div class="tablewrap">
+      <table class="plain">
+        <thead><tr><th>pipeline</th><th>setting</th><th class="num">burden error</th><th class="num">|burden error|</th><th class="num">event sensitivity</th><th class="num">false alarms / h</th></tr></thead>
+        <tbody>
+          <tr><td>U-Net c27</td><td>frozen (nested)</td><td class="num">−0.8 ± 5.9</td><td class="num">4.6 ± 3.3</td><td class="num">0.884</td><td class="num">3.4</td></tr>
+          <tr><td>U-Net c27</td><td>provisional</td><td class="num">7.9 ± 7.7</td><td class="num">8.4 ± 7.0</td><td class="num">0.968</td><td class="num">8.5</td></tr>
+          <tr><td>U-Net untuned</td><td>frozen (nested)</td><td class="num">−0.1 ± 5.8</td><td class="num">4.3 ± 3.6</td><td class="num">0.885</td><td class="num">3.4</td></tr>
+          <tr><td>U-Net untuned</td><td>provisional</td><td class="num">15.6 ± 11.5</td><td class="num">15.6 ± 11.5</td><td class="num">0.983</td><td class="num">15.3</td></tr>
+          <tr><td>CatBoost c26</td><td>frozen (nested)</td><td class="num">−0.2 ± 5.8</td><td class="num">5.0 ± 2.3</td><td class="num">0.901</td><td class="num">3.7</td></tr>
+          <tr><td>CatBoost c26</td><td>provisional</td><td class="num">12.0 ± 6.7</td><td class="num">12.0 ± 6.7</td><td class="num">0.971</td><td class="num">12.4</td></tr>
+          <tr><td>CatBoost untuned</td><td>frozen (nested)</td><td class="num">−0.9 ± 5.8</td><td class="num">5.0 ± 2.5</td><td class="num">0.889</td><td class="num">3.3</td></tr>
+          <tr><td>CatBoost untuned</td><td>provisional</td><td class="num">4.1 ± 5.7</td><td class="num">4.8 ± 5.0</td><td class="num">0.927</td><td class="num">5.5</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="note">Development only: mean ± SD over the 8 training animals, in events per
+      hour (predicted minus annotated; the absolute value averages misses and surpluses
+      without cancelling). U-Net c27 against CatBoost c26, |burden error|: p = 0.461 <span class="noise">inside the noise</span>.
+      Runs <code>202624107f12418692eec3a87967f4a1</code> and <code>57893aad8b034010b75610bd9bc8b35b</code>.</p>
+<!-- /block:burden -->
+  </section>
+
+  <section id="seeds">
+    <h2>Seed spread</h2>
+    <p class="lede">
+      How much of a result is the random seed? Each chosen recipe was refit with three seeds
+      and each refit was scored on the test split. Seed 0 is the result throughout.
+    </p>
+<!-- block:seed-spread -->
+    <div class="tablewrap">
+      <table class="plain">
+        <thead><tr><th>pipeline</th><th>metric</th><th class="num">seed 0</th><th class="num">seed 1</th><th class="num">seed 2</th><th class="num">SD of seed means</th><th class="num">largest per-animal range</th></tr></thead>
+        <tbody>
+          <tr><td>CatBoost c26</td><td>event sensitivity</td><td class="num">0.906</td><td class="num">0.902</td><td class="num">0.885</td><td class="num">0.0112</td><td class="num">0.071</td></tr>
+          <tr><td></td><td>false alarms / h</td><td class="num">23.9</td><td class="num">24.5</td><td class="num">23.9</td><td class="num">0.31</td><td class="num">2.4</td></tr>
+          <tr><td></td><td>event F1</td><td class="num">0.680</td><td class="num">0.673</td><td class="num">0.669</td><td class="num">0.0053</td><td class="num">0.030</td></tr>
+          <tr><td></td><td>event precision</td><td class="num">0.559</td><td class="num">0.551</td><td class="num">0.552</td><td class="num">0.0040</td><td class="num">0.027</td></tr>
+          <tr><td></td><td>sample F1</td><td class="num">0.438</td><td class="num">0.428</td><td class="num">0.433</td><td class="num">0.0051</td><td class="num">0.028</td></tr>
+          <tr><td></td><td>sample precision</td><td class="num">0.299</td><td class="num">0.291</td><td class="num">0.296</td><td class="num">0.0043</td><td class="num">0.023</td></tr>
+          <tr><td></td><td>sample recall</td><td class="num">0.956</td><td class="num">0.953</td><td class="num">0.941</td><td class="num">0.0075</td><td class="num">0.062</td></tr>
+          <tr><td></td><td>Cohen's κ</td><td class="num">0.397</td><td class="num">0.386</td><td class="num">0.392</td><td class="num">0.0056</td><td class="num">0.031</td></tr>
+          <tr><td></td><td>AUPRC</td><td class="num">0.834</td><td class="num">0.801</td><td class="num">0.802</td><td class="num">0.0189</td><td class="num">0.107</td></tr>
+          <tr><td>U-Net c27</td><td>event sensitivity</td><td class="num">0.958</td><td class="num">0.959</td><td class="num">0.954</td><td class="num">0.0026</td><td class="num">0.030</td></tr>
+          <tr><td></td><td>false alarms / h</td><td class="num">4.4</td><td class="num">3.1</td><td class="num">5.1</td><td class="num">0.97</td><td class="num">3.2</td></tr>
+          <tr><td></td><td>event F1</td><td class="num">0.909</td><td class="num">0.929</td><td class="num">0.898</td><td class="num">0.0156</td><td class="num">0.062</td></tr>
+          <tr><td></td><td>event precision</td><td class="num">0.868</td><td class="num">0.902</td><td class="num">0.851</td><td class="num">0.0260</td><td class="num">0.098</td></tr>
+          <tr><td></td><td>sample F1</td><td class="num">0.745</td><td class="num">0.749</td><td class="num">0.726</td><td class="num">0.0123</td><td class="num">0.046</td></tr>
+          <tr><td></td><td>sample precision</td><td class="num">0.603</td><td class="num">0.607</td><td class="num">0.578</td><td class="num">0.0156</td><td class="num">0.055</td></tr>
+          <tr><td></td><td>sample recall</td><td class="num">0.983</td><td class="num">0.983</td><td class="num">0.983</td><td class="num">0.0004</td><td class="num">0.015</td></tr>
+          <tr><td></td><td>Cohen's κ</td><td class="num">0.730</td><td class="num">0.735</td><td class="num">0.710</td><td class="num">0.0132</td><td class="num">0.047</td></tr>
+          <tr><td></td><td>AUPRC</td><td class="num">0.975</td><td class="num">0.978</td><td class="num">0.975</td><td class="num">0.0015</td><td class="num">0.008</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="note">The same recipe refit with seeds 0, 1 and 2, each scored on the 10 test
+      animals at its frozen setting. Seed 0 is the result; the others measure how much a
+      refit moves it. Run <code>26b2f6522e6149a38d6b2949080aee41</code>.</p>
+<!-- /block:seed-spread -->
+  </section>
+
+  <section id="excerpt">
+    <h2>One minute of a test recording</h2>
+    <p class="lede">
+      What the difference in false alarms looks like in a trace. This excerpt is chosen by a
+      fixed rule, stated in the caption, and is an illustration, not evidence. The evidence
+      is in the tables above.
+    </p>
+<!-- block:fig-test-excerpt -->
+    <figure>
+      <div class="scroller">
+        <svg viewBox="0 0 720 308" role="img"
+             aria-label="Illustrative excerpt of test recording 20240209_M8_MAT: signal with annotated events, then the CatBoost c26 and U-Net c27 traces with their predicted events; false alarms marked.">
+          <text x="10.0" y="20.0" font-family="Archivo, sans-serif" font-size="13" fill="var(--ink)" font-weight="600">One minute of a test recording (illustrative)</text>
+          <rect x="140.4" y="34.0" width="22.6" height="74.0" fill="var(--ink-3)" opacity="0.18"></rect>
+          <rect x="188.2" y="34.0" width="47.8" height="74.0" fill="var(--ink-3)" opacity="0.18"></rect>
+          <rect x="267.9" y="34.0" width="27.7" height="74.0" fill="var(--ink-3)" opacity="0.18"></rect>
+          <rect x="342.2" y="34.0" width="40.7" height="74.0" fill="var(--ink-3)" opacity="0.18"></rect>
+          <rect x="446.5" y="34.0" width="112.4" height="74.0" fill="var(--ink-3)" opacity="0.18"></rect>
+          <polygon points="130.5,66.8 131.4,69.7 132.4,68.6 133.3,68.3 134.2,68.9 135.2,68.1 136.1,70.0 137.1,64.4 138.0,67.4 139.0,70.0 139.9,69.3 140.9,65.3 141.8,64.8 142.7,65.1 143.7,63.3 144.6,63.8 145.6,62.0 146.5,57.5 147.5,60.4 148.4,58.8 149.3,62.6 150.3,61.6 151.2,65.9 152.2,61.1 153.1,59.1 154.1,67.4 155.0,59.2 156.0,59.8 156.9,67.0 157.8,59.9 158.8,62.6 159.7,64.5 160.7,63.5 161.6,68.3 162.6,68.5 163.5,67.4 164.5,67.7 165.4,67.5 166.3,68.4 167.3,68.7 168.2,67.7 169.2,68.9 170.1,67.8 171.1,68.6 172.0,68.9 172.9,68.1 173.9,68.2 174.8,68.4 175.8,68.5 176.7,67.2 177.7,69.0 178.6,67.2 179.6,66.9 180.5,68.4 181.4,69.1 182.4,68.5 183.3,67.0 184.3,68.8 185.2,66.7 186.2,67.5 187.1,65.6 188.0,67.6 189.0,63.4 189.9,60.2 190.9,59.0 191.8,56.0 192.8,62.8 193.7,61.9 194.7,69.0 195.6,59.3 196.5,54.4 197.5,55.6 198.4,58.1 199.4,69.0 200.3,62.0 201.3,57.6 202.2,60.8 203.1,59.0 204.1,66.6 205.0,59.9 206.0,59.6 206.9,62.3 207.9,60.1 208.8,71.4 209.8,61.6 210.7,64.0 211.6,61.1 212.6,56.9 213.5,57.9 214.5,54.3 215.4,56.5 216.4,60.7 217.3,66.0 218.3,63.1 219.2,63.4 220.1,60.9 221.1,68.3 222.0,64.4 223.0,63.7 223.9,67.2 224.9,63.9 225.8,65.1 226.7,62.1 227.7,69.2 228.6,60.2 229.6,70.5 230.5,58.1 231.5,64.6 232.4,67.8 233.4,67.6 234.3,68.2 235.2,68.1 236.2,68.4 237.1,69.8 238.1,69.3 239.0,69.0 240.0,65.7 240.9,64.3 241.8,67.7 242.8,70.8 243.7,67.8 244.7,68.8 245.6,69.6 246.6,68.8 247.5,67.9 248.5,68.9 249.4,69.0 250.3,68.8 251.3,67.8 252.2,68.1 253.2,68.4 254.1,68.6 255.1,68.5 256.0,67.8 256.9,68.9 257.9,69.1 258.8,68.0 259.8,69.5 260.7,68.1 261.7,68.3 262.6,69.2 263.6,68.9 264.5,68.1 265.4,69.0 266.4,68.2 267.3,65.7 268.3,65.2 269.2,63.0 270.2,65.0 271.1,64.4 272.1,58.8 273.0,59.0 273.9,59.8 274.9,63.5 275.8,61.0 276.8,63.2 277.7,61.0 278.7,61.7 279.6,61.9 280.5,55.0 281.5,70.1 282.4,62.4 283.4,56.9 284.3,62.4 285.3,61.3 286.2,62.6 287.2,62.6 288.1,63.0 289.0,69.9 290.0,65.4 290.9,68.6 291.9,66.5 292.8,67.7 293.8,68.4 294.7,69.2 295.6,67.6 296.6,66.9 297.5,69.1 298.5,69.2 299.4,67.9 300.4,69.3 301.3,68.4 302.3,68.1 303.2,69.5 304.1,66.9 305.1,66.0 306.0,68.1 307.0,69.3 307.9,65.8 308.9,66.8 309.8,68.1 310.7,67.9 311.7,69.0 312.6,69.9 313.6,68.5 314.5,66.6 315.5,67.6 316.4,66.1 317.4,66.2 318.3,67.0 319.2,70.3 320.2,66.8 321.1,67.3 322.1,64.0 323.0,68.9 324.0,68.8 324.9,67.6 325.9,67.3 326.8,67.0 327.7,64.7 328.7,68.4 329.6,67.7 330.6,67.5 331.5,67.7 332.5,67.7 333.4,69.7 334.3,68.3 335.3,69.6 336.2,67.7 337.2,68.8 338.1,69.8 339.1,69.2 340.0,68.8 341.0,67.9 341.9,69.3 342.8,71.4 343.8,57.6 344.7,62.2 345.7,57.1 346.6,56.4 347.6,60.3 348.5,60.2 349.4,59.0 350.4,67.0 351.3,58.7 352.3,59.7 353.2,69.3 354.2,56.0 355.1,58.0 356.1,56.1 357.0,59.9 357.9,71.4 358.9,59.7 359.8,65.6 360.8,61.8 361.7,61.0 362.7,60.8 363.6,56.0 364.5,67.7 365.5,51.8 366.4,67.0 367.4,60.8 368.3,57.3 369.3,57.2 370.2,62.9 371.2,68.5 372.1,56.4 373.0,70.2 374.0,64.4 374.9,68.8 375.9,63.3 376.8,71.6 377.8,56.5 378.7,63.7 379.7,64.3 380.6,67.9 381.5,66.5 382.5,69.2 383.4,69.5 384.4,68.8 385.3,66.4 386.3,69.6 387.2,67.7 388.1,69.4 389.1,68.7 390.0,70.5 391.0,68.7 391.9,66.5 392.9,70.2 393.8,69.7 394.8,66.6 395.7,69.3 396.6,64.6 397.6,65.5 398.5,67.3 399.5,67.1 400.4,67.1 401.4,66.6 402.3,66.8 403.2,66.2 404.2,66.9 405.1,68.5 406.1,69.1 407.0,67.0 408.0,66.0 408.9,69.0 409.9,67.0 410.8,70.0 411.7,68.6 412.7,66.9 413.6,69.0 414.6,67.9 415.5,68.2 416.5,65.4 417.4,67.3 418.3,66.7 419.3,67.7 420.2,69.2 421.2,70.3 422.1,66.8 423.1,68.6 424.0,64.8 425.0,67.9 425.9,67.6 426.8,66.4 427.8,69.2 428.7,67.6 429.7,67.3 430.6,69.3 431.6,68.2 432.5,68.3 433.5,66.1 434.4,67.5 435.3,70.1 436.3,67.3 437.2,67.1 438.2,66.5 439.1,65.5 440.1,65.6 441.0,67.7 441.9,67.7 442.9,69.6 443.8,66.3 444.8,66.1 445.7,68.2 446.7,69.3 447.6,62.3 448.6,61.6 449.5,61.6 450.4,68.6 451.4,62.0 452.3,61.5 453.3,64.9 454.2,62.4 455.2,66.0 456.1,64.8 457.0,65.2 458.0,68.4 458.9,67.1 459.9,59.1 460.8,61.4 461.8,70.8 462.7,64.9 463.7,65.1 464.6,63.5 465.5,66.2 466.5,67.7 467.4,66.6 468.4,67.7 469.3,67.7 470.3,72.4 471.2,60.0 472.1,61.8 473.1,66.4 474.0,65.7 475.0,62.7 475.9,69.1 476.9,61.2 477.8,65.0 478.8,69.1 479.7,59.8 480.6,65.1 481.6,64.1 482.5,66.7 483.5,66.4 484.4,68.6 485.4,66.4 486.3,66.8 487.3,60.3 488.2,68.7 489.1,69.0 490.1,56.0 491.0,57.2 492.0,60.8 492.9,60.8 493.9,61.1 494.8,67.0 495.7,59.5 496.7,60.7 497.6,60.8 498.6,57.8 499.5,55.9 500.5,54.3 501.4,58.4 502.4,62.6 503.3,58.3 504.2,55.1 505.2,59.0 506.1,60.9 507.1,63.0 508.0,65.2 509.0,58.9 509.9,71.2 510.8,64.8 511.8,69.9 512.7,67.4 513.7,62.8 514.6,68.4 515.6,64.8 516.5,66.5 517.5,59.2 518.4,66.5 519.3,66.2 520.3,71.2 521.2,63.8 522.2,70.0 523.1,59.1 524.1,62.9 525.0,62.4 525.9,61.4 526.9,62.1 527.8,65.2 528.8,65.7 529.7,67.5 530.7,61.9 531.6,71.2 532.6,63.7 533.5,63.3 534.4,65.3 535.4,59.5 536.3,64.2 537.3,62.7 538.2,56.6 539.2,57.2 540.1,60.5 541.1,67.9 542.0,57.4 542.9,69.9 543.9,61.3 544.8,71.9 545.8,56.5 546.7,67.2 547.7,58.6 548.6,59.1 549.5,59.1 550.5,63.9 551.4,65.6 552.4,64.7 553.3,65.5 554.3,62.6 555.2,64.6 556.2,64.6 557.1,70.4 558.0,65.5 559.0,69.0 559.9,65.5 560.9,66.6 561.8,67.9 562.8,68.0 563.7,66.2 564.6,68.0 565.6,68.1 566.5,69.5 567.5,66.9 568.4,69.9 569.4,65.9 570.3,68.8 571.3,66.7 572.2,70.4 573.1,67.1 574.1,66.8 575.0,68.1 576.0,70.9 576.9,64.1 577.9,69.4 578.8,66.6 579.7,68.0 580.7,67.2 581.6,68.3 582.6,67.4 583.5,69.2 584.5,69.5 585.4,69.7 586.4,66.9 587.3,68.3 588.2,70.5 589.2,66.4 590.1,68.7 591.1,63.5 592.0,68.0 593.0,68.7 593.9,69.8 594.9,67.4 595.8,69.4 596.7,69.4 597.7,67.8 598.6,66.8 599.6,66.5 600.5,70.4 601.5,67.3 602.4,68.3 603.3,69.1 604.3,68.5 605.2,68.7 606.2,68.8 607.1,67.7 608.1,68.8 609.0,67.7 610.0,68.2 610.9,70.1 611.8,68.1 612.8,69.5 613.7,67.7 614.7,65.2 615.6,67.2 616.6,66.9 617.5,68.8 618.4,68.7 619.4,68.8 620.3,67.3 621.3,68.5 622.2,68.9 623.2,68.3 624.1,67.0 625.1,67.5 626.0,68.3 626.9,67.8 627.9,68.6 628.8,68.5 629.8,67.1 630.7,67.6 631.7,67.2 632.6,66.1 633.5,66.3 634.5,69.6 635.4,67.3 636.4,68.1 637.3,70.0 638.3,68.9 639.2,67.6 640.2,66.7 641.1,67.8 642.0,69.3 643.0,66.8 643.9,68.8 644.9,64.7 645.8,66.6 646.8,65.2 647.7,68.1 648.7,65.3 649.6,66.6 650.5,67.8 651.5,70.3 652.4,69.5 653.4,68.4 654.3,68.7 655.3,67.5 656.2,64.8 657.1,67.7 658.1,69.1 659.0,69.3 660.0,66.4 660.9,68.9 661.9,66.4 662.8,67.8 663.8,67.2 664.7,66.1 665.6,71.7 666.6,67.0 667.5,62.7 667.5,75.5 666.6,72.3 665.6,75.5 664.7,73.0 663.8,74.8 662.8,74.8 661.9,79.7 660.9,76.9 660.0,73.5 659.0,72.5 658.1,77.8 657.1,71.8 656.2,74.5 655.3,77.1 654.3,74.2 653.4,74.2 652.4,73.3 651.5,73.7 650.5,73.1 649.6,73.5 648.7,80.2 647.7,76.6 646.8,77.2 645.8,75.2 644.9,78.0 643.9,77.1 643.0,75.2 642.0,75.3 641.1,74.5 640.2,73.2 639.2,72.3 638.3,74.0 637.3,73.5 636.4,73.5 635.4,72.1 634.5,75.5 633.5,73.1 632.6,74.5 631.7,71.8 630.7,74.2 629.8,74.5 628.8,73.5 627.9,72.3 626.9,74.1 626.0,72.7 625.1,75.9 624.1,73.3 623.2,73.7 622.2,72.6 621.3,74.0 620.3,73.2 619.4,74.1 618.4,73.6 617.5,73.8 616.6,73.2 615.6,75.1 614.7,74.0 613.7,73.6 612.8,73.3 611.8,73.5 610.9,73.9 610.0,73.8 609.0,74.6 608.1,74.5 607.1,72.5 606.2,75.2 605.2,73.5 604.3,74.2 603.3,73.6 602.4,74.7 601.5,72.9 600.5,75.6 599.6,74.4 598.6,74.5 597.7,72.1 596.7,77.2 595.8,71.2 594.9,75.4 593.9,75.4 593.0,73.9 592.0,72.1 591.1,73.1 590.1,79.9 589.2,72.8 588.2,74.7 587.3,73.4 586.4,73.1 585.4,73.4 584.5,73.9 583.5,73.7 582.6,72.5 581.6,75.9 580.7,72.0 579.7,75.0 578.8,74.3 577.9,76.2 576.9,73.3 576.0,74.5 575.0,72.7 574.1,75.3 573.1,76.0 572.2,73.5 571.3,70.4 570.3,75.7 569.4,72.2 568.4,73.8 567.5,71.4 566.5,75.6 565.6,74.4 564.6,72.5 563.7,72.3 562.8,76.0 561.8,75.8 560.9,76.6 559.9,74.7 559.0,75.8 558.0,75.1 557.1,74.7 556.2,74.7 555.2,78.3 554.3,82.6 553.3,81.5 552.4,81.7 551.4,81.1 550.5,94.2 549.5,74.5 548.6,96.8 547.7,73.3 546.7,104.5 545.8,72.9 544.8,98.5 543.9,74.4 542.9,103.8 542.0,93.9 541.1,74.6 540.1,94.2 539.2,74.1 538.2,90.4 537.3,72.9 536.3,92.0 535.4,87.1 534.4,82.7 533.5,91.8 532.6,87.8 531.6,84.2 530.7,76.2 529.7,72.8 528.8,87.3 527.8,75.9 526.9,79.3 525.9,74.3 525.0,88.9 524.1,73.6 523.1,80.0 522.2,73.7 521.2,76.0 520.3,78.9 519.3,74.2 518.4,74.6 517.5,94.4 516.5,77.6 515.6,92.5 514.6,73.9 513.7,77.1 512.7,72.4 511.8,75.2 510.8,75.0 509.9,79.7 509.0,85.8 508.0,74.8 507.1,85.6 506.1,92.1 505.2,73.4 504.2,101.1 503.3,75.0 502.4,94.3 501.4,89.4 500.5,73.0 499.5,91.1 498.6,103.0 497.6,75.3 496.7,83.8 495.7,83.3 494.8,74.9 493.9,83.8 492.9,89.1 492.0,88.1 491.0,91.2 490.1,83.5 489.1,76.3 488.2,75.9 487.3,76.3 486.3,81.9 485.4,71.2 484.4,79.1 483.5,82.7 482.5,81.8 481.6,87.0 480.6,80.8 479.7,81.1 478.8,76.6 477.8,81.3 476.9,74.6 475.9,88.4 475.0,75.6 474.0,74.3 473.1,87.9 472.1,74.3 471.2,80.1 470.3,75.5 469.3,73.2 468.4,73.9 467.4,80.7 466.5,73.7 465.5,77.9 464.6,72.0 463.7,81.3 462.7,86.7 461.8,76.7 460.8,80.3 459.9,87.2 458.9,73.6 458.0,84.3 457.0,79.4 456.1,75.2 455.2,71.9 454.2,83.5 453.3,75.0 452.3,87.8 451.4,87.0 450.4,73.7 449.5,76.3 448.6,84.9 447.6,74.8 446.7,87.6 445.7,71.0 444.8,80.7 443.8,78.0 442.9,81.8 441.9,73.9 441.0,71.0 440.1,73.4 439.1,73.0 438.2,81.5 437.2,77.5 436.3,73.8 435.3,76.9 434.4,71.8 433.5,71.5 432.5,74.6 431.6,80.9 430.6,75.3 429.7,71.2 428.7,75.7 427.8,73.5 426.8,73.8 425.9,73.0 425.0,76.3 424.0,74.7 423.1,75.6 422.1,74.2 421.2,74.4 420.2,73.6 419.3,73.2 418.3,73.2 417.4,75.6 416.5,77.1 415.5,76.6 414.6,72.1 413.6,75.9 412.7,73.1 411.7,73.8 410.8,74.7 409.9,73.7 408.9,74.4 408.0,75.6 407.0,75.8 406.1,73.4 405.1,75.3 404.2,73.6 403.2,73.1 402.3,74.3 401.4,74.3 400.4,75.1 399.5,76.8 398.5,73.1 397.6,76.5 396.6,77.8 395.7,78.6 394.8,71.1 393.8,73.5 392.9,73.9 391.9,74.1 391.0,72.3 390.0,73.2 389.1,71.9 388.1,73.0 387.2,75.2 386.3,75.4 385.3,73.1 384.4,72.0 383.4,74.9 382.5,74.8 381.5,72.9 380.6,79.9 379.7,73.1 378.7,88.1 377.8,99.3 376.8,97.1 375.9,92.3 374.9,80.6 374.0,94.4 373.0,72.9 372.1,83.9 371.2,74.1 370.2,99.0 369.3,72.3 368.3,99.1 367.4,75.8 366.4,85.6 365.5,83.9 364.5,79.7 363.6,97.6 362.7,75.3 361.7,92.9 360.8,71.5 359.8,89.5 358.9,94.9 357.9,89.8 357.0,100.2 356.1,72.9 355.1,97.1 354.2,87.2 353.2,75.4 352.3,106.0 351.3,71.6 350.4,88.3 349.4,97.2 348.5,74.6 347.6,87.5 346.6,87.3 345.7,93.1 344.7,76.4 343.8,87.3 342.8,89.2 341.9,73.5 341.0,72.9 340.0,72.7 339.1,73.0 338.1,72.3 337.2,73.1 336.2,72.0 335.3,74.3 334.3,75.0 333.4,73.4 332.5,73.1 331.5,73.8 330.6,75.0 329.6,74.0 328.7,74.1 327.7,78.4 326.8,73.8 325.9,76.1 324.9,74.2 324.0,75.2 323.0,75.6 322.1,72.7 321.1,75.5 320.2,74.1 319.2,74.5 318.3,73.0 317.4,74.5 316.4,77.0 315.5,74.9 314.5,71.6 313.6,74.3 312.6,74.0 311.7,73.3 310.7,71.9 309.8,73.3 308.9,75.5 307.9,72.3 307.0,78.2 306.0,73.5 305.1,75.0 304.1,73.6 303.2,73.8 302.3,71.7 301.3,71.1 300.4,74.7 299.4,73.5 298.5,73.7 297.5,73.7 296.6,73.9 295.6,75.4 294.7,73.8 293.8,76.9 292.8,78.0 291.9,75.3 290.9,76.8 290.0,76.7 289.0,76.7 288.1,83.1 287.2,74.0 286.2,83.0 285.3,93.9 284.3,73.3 283.4,100.5 282.4,74.9 281.5,100.6 280.5,91.0 279.6,73.0 278.7,94.1 277.7,90.5 276.8,73.8 275.8,100.3 274.9,75.2 273.9,79.2 273.0,78.4 272.1,83.6 271.1,78.8 270.2,88.8 269.2,76.1 268.3,73.4 267.3,72.7 266.4,72.7 265.4,75.9 264.5,73.1 263.6,73.3 262.6,72.6 261.7,75.1 260.7,74.7 259.8,74.7 258.8,72.5 257.9,73.3 256.9,73.4 256.0,75.2 255.1,72.7 254.1,72.9 253.2,74.2 252.2,73.9 251.3,75.2 250.3,72.8 249.4,73.9 248.5,72.7 247.5,72.9 246.6,73.1 245.6,73.0 244.7,74.9 243.7,73.0 242.8,75.1 241.8,76.1 240.9,69.2 240.0,73.5 239.0,73.4 238.1,74.1 237.1,74.6 236.2,73.0 235.2,73.4 234.3,73.0 233.4,74.5 232.4,77.1 231.5,84.6 230.5,74.8 229.6,96.2 228.6,95.1 227.7,75.2 226.7,85.5 225.8,76.4 224.9,86.5 223.9,74.7 223.0,80.3 222.0,71.0 221.1,90.5 220.1,74.6 219.2,79.3 218.3,81.1 217.3,74.7 216.4,88.9 215.4,74.7 214.5,93.3 213.5,74.6 212.6,92.3 211.6,74.4 210.7,85.8 209.8,90.4 208.8,86.5 207.9,86.0 206.9,74.9 206.0,89.7 205.0,72.6 204.1,87.1 203.1,101.1 202.2,73.4 201.3,97.3 200.3,87.5 199.4,102.9 198.4,92.9 197.5,74.1 196.5,97.0 195.6,88.0 194.7,85.6 193.7,97.2 192.8,86.7 191.8,72.0 190.9,91.8 189.9,97.0 189.0,84.8 188.0,74.8 187.1,73.5 186.2,72.4 185.2,71.3 184.3,74.2 183.3,76.1 182.4,74.8 181.4,72.7 180.5,72.5 179.6,72.3 178.6,72.7 177.7,73.5 176.7,73.7 175.8,73.0 174.8,73.0 173.9,72.3 172.9,73.1 172.0,74.1 171.1,74.6 170.1,72.2 169.2,73.2 168.2,74.7 167.3,74.0 166.3,73.1 165.4,72.5 164.5,73.1 163.5,74.8 162.6,74.8 161.6,73.2 160.7,72.4 159.7,78.5 158.8,79.2 157.8,94.1 156.9,73.6 156.0,88.4 155.0,89.6 154.1,86.2 153.1,90.0 152.2,87.7 151.2,84.5 150.3,89.2 149.3,89.4 148.4,73.4 147.5,82.3 146.5,89.7 145.6,92.9 144.6,94.5 143.7,83.4 142.7,83.9 141.8,78.5 140.9,73.4 139.9,74.4 139.0,75.3 138.0,73.3 137.1,71.9 136.1,74.3 135.2,75.6 134.2,73.4 133.3,73.5 132.4,72.9 131.4,73.4 130.5,72.9" fill="currentColor" opacity="0.75"></polygon>
+          <text x="120.0" y="66.0" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="10" fill="currentColor">signal</text>
+          <text x="120.0" y="80.0" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="9" fill="var(--ink-3)">annotated</text>
+          <rect x="140.4" y="122.0" width="22.6" height="46.0" fill="var(--ink-3)" opacity="0.10"></rect>
+          <rect x="188.2" y="122.0" width="47.8" height="46.0" fill="var(--ink-3)" opacity="0.10"></rect>
+          <rect x="267.9" y="122.0" width="27.7" height="46.0" fill="var(--ink-3)" opacity="0.10"></rect>
+          <rect x="342.2" y="122.0" width="40.7" height="46.0" fill="var(--ink-3)" opacity="0.10"></rect>
+          <rect x="446.5" y="122.0" width="112.4" height="46.0" fill="var(--ink-3)" opacity="0.10"></rect>
+          <line x1="130.0" y1="168.0" x2="668.0" y2="168.0" stroke="currentColor" stroke-width="1" opacity="0.2"></line>
+          <line x1="130.0" y1="145.0" x2="668.0" y2="145.0" stroke="currentColor" stroke-width="1" opacity="0.5" stroke-dasharray="3 3"></line>
+          <text x="672.0" y="148.0" font-family="IBM Plex Mono, monospace" font-size="8.5" fill="var(--ink-3)">onset</text>
+          <line x1="130.0" y1="158.8" x2="668.0" y2="158.8" stroke="currentColor" stroke-width="1" opacity="0.5" stroke-dasharray="3 3"></line>
+          <text x="672.0" y="161.8" font-family="IBM Plex Mono, monospace" font-size="8.5" fill="var(--ink-3)">cont.</text>
+          <polyline points="130.4,157.4 131.3,157.4 132.2,157.4 133.1,157.4 134.0,157.4 134.9,147.2 135.8,147.2 136.7,147.2 137.6,147.2 138.5,147.2 139.4,136.1 140.3,136.1 141.2,136.1 142.1,136.1 143.0,136.1 143.9,136.1 144.8,136.1 145.7,136.1 146.6,136.1 147.5,136.1 148.4,136.1 149.3,136.1 150.2,136.1 151.1,136.1 152.0,136.1 152.9,136.1 153.8,136.1 154.7,136.1 155.6,136.1 156.5,136.1 157.3,136.1 158.2,136.1 159.1,136.1 160.0,136.1 160.9,136.1 161.8,142.8 162.7,142.8 163.6,142.8 164.5,142.8 165.4,142.8 166.3,142.8 167.2,142.8 168.1,142.8 169.0,142.8 169.9,142.8 170.8,142.8 171.7,142.8 172.6,142.8 173.5,142.8 174.4,142.8 175.3,142.8 176.2,142.8 177.1,142.8 178.0,142.8 178.9,142.8 179.8,142.8 180.7,142.8 181.6,142.8 182.5,142.8 183.4,142.8 184.2,140.0 185.1,140.0 186.0,140.0 186.9,140.0 187.8,140.0 188.7,128.6 189.6,128.6 190.5,128.6 191.4,128.6 192.3,128.6 193.2,125.4 194.1,125.4 195.0,125.4 195.9,125.4 196.8,125.4 197.7,122.7 198.6,122.7 199.5,122.7 200.4,122.7 201.3,122.7 202.2,122.4 203.1,122.4 204.0,122.4 204.9,122.4 205.8,122.4 206.7,122.4 207.6,122.4 208.5,122.4 209.4,122.4 210.3,122.4 211.1,122.4 212.0,122.4 212.9,122.4 213.8,122.4 214.7,122.4 215.6,122.4 216.5,122.4 217.4,122.4 218.3,122.4 219.2,122.4 220.1,122.4 221.0,122.4 221.9,122.4 222.8,122.4 223.7,122.4 224.6,123.1 225.5,123.1 226.4,123.1 227.3,123.1 228.2,123.1 229.1,126.2 230.0,126.2 230.9,126.2 231.8,126.2 232.7,126.2 233.6,137.6 234.5,137.6 235.4,137.6 236.3,137.6 237.2,137.6 238.0,149.0 238.9,149.0 239.8,149.0 240.7,149.0 241.6,149.0 242.5,153.7 243.4,153.7 244.3,153.7 245.2,153.7 246.1,153.7 247.0,153.7 247.9,153.7 248.8,153.7 249.7,153.7 250.6,153.7 251.5,153.7 252.4,153.7 253.3,153.7 254.2,153.7 255.1,153.7 256.0,153.7 256.9,153.7 257.8,153.7 258.7,153.7 259.6,153.7 260.5,153.7 261.4,153.7 262.3,153.7 263.2,153.7 264.1,153.7 264.9,142.5 265.8,142.5 266.7,142.5 267.6,142.5 268.5,142.5 269.4,131.3 270.3,131.3 271.2,131.3 272.1,131.3 273.0,131.3 273.9,131.3 274.8,131.3 275.7,131.3 276.6,131.3 277.5,131.3 278.4,131.3 279.3,131.3 280.2,131.3 281.1,131.3 282.0,131.3 282.9,131.3 283.8,131.3 284.7,131.3 285.6,131.3 286.5,131.3 287.4,131.3 288.3,131.3 289.2,131.3 290.1,131.3 291.0,131.3 291.8,139.5 292.7,139.5 293.6,139.5 294.5,139.5 295.4,139.5 296.3,150.5 297.2,150.5 298.1,150.5 299.0,150.5 299.9,150.5 300.8,158.2 301.7,158.2 302.6,158.2 303.5,158.2 304.4,158.2 305.3,166.8 306.2,166.8 307.1,166.8 308.0,166.8 308.9,166.8 309.8,166.8 310.7,166.8 311.6,166.8 312.5,166.8 313.4,166.8 314.3,166.8 315.2,166.8 316.1,166.8 317.0,166.8 317.9,166.8 318.7,166.8 319.6,166.8 320.5,166.8 321.4,166.8 322.3,166.8 323.2,166.8 324.1,166.8 325.0,166.8 325.9,166.8 326.8,166.8 327.7,166.4 328.6,166.4 329.5,166.4 330.4,166.4 331.3,166.4 332.2,161.1 333.1,161.1 334.0,161.1 334.9,161.1 335.8,161.1 336.7,154.9 337.6,154.9 338.5,154.9 339.4,154.9 340.3,154.9 341.2,144.8 342.1,144.8 343.0,144.8 343.9,144.8 344.8,144.8 345.6,135.2 346.5,135.2 347.4,135.2 348.3,135.2 349.2,135.2 350.1,129.8 351.0,129.8 351.9,129.8 352.8,129.8 353.7,129.8 354.6,124.9 355.5,124.9 356.4,124.9 357.3,124.9 358.2,124.9 359.1,124.5 360.0,124.5 360.9,124.5 361.8,124.5 362.7,124.5 363.6,124.5 364.5,124.5 365.4,124.5 366.3,124.5 367.2,124.5 368.1,124.5 369.0,124.5 369.9,124.5 370.8,124.5 371.7,124.5 372.5,124.5 373.4,124.5 374.3,124.5 375.2,124.5 376.1,124.5 377.0,124.5 377.9,124.5 378.8,124.5 379.7,124.5 380.6,124.5 381.5,134.9 382.4,134.9 383.3,134.9 384.2,134.9 385.1,134.9 386.0,145.6 386.9,145.6 387.8,145.6 388.7,145.6 389.6,145.6 390.5,155.6 391.4,155.6 392.3,155.6 393.2,155.6 394.1,155.6 395.0,165.8 395.9,165.8 396.8,165.8 397.7,165.8 398.6,165.8 399.4,166.4 400.3,166.4 401.2,166.4 402.1,166.4 403.0,166.4 403.9,166.5 404.8,166.5 405.7,166.5 406.6,166.5 407.5,166.5 408.4,166.5 409.3,166.5 410.2,166.5 411.1,166.5 412.0,166.5 412.9,166.5 413.8,166.5 414.7,166.5 415.6,166.5 416.5,166.5 417.4,166.5 418.3,166.5 419.2,166.5 420.1,166.5 421.0,166.5 421.9,166.5 422.8,166.5 423.7,166.5 424.6,166.5 425.5,166.5 426.3,166.1 427.2,166.1 428.1,166.1 429.0,166.1 429.9,166.1 430.8,159.4 431.7,159.4 432.6,159.4 433.5,159.4 434.4,159.4 435.3,151.5 436.2,151.5 437.1,151.5 438.0,151.5 438.9,151.5 439.8,142.4 440.7,142.4 441.6,142.4 442.5,142.4 443.4,142.4 444.3,132.6 445.2,132.6 446.1,132.6 447.0,132.6 447.9,132.6 448.8,128.2 449.7,128.2 450.6,128.2 451.5,128.2 452.4,128.2 453.2,128.2 454.1,128.2 455.0,128.2 455.9,128.2 456.8,128.2 457.7,128.2 458.6,128.2 459.5,128.2 460.4,128.2 461.3,128.2 462.2,128.2 463.1,128.2 464.0,128.2 464.9,128.2 465.8,128.2 466.7,128.2 467.6,128.2 468.5,128.2 469.4,128.2 470.3,128.2 471.2,128.0 472.1,128.0 473.0,128.0 473.9,128.0 474.8,128.0 475.7,128.0 476.6,128.0 477.5,128.0 478.4,128.0 479.3,128.0 480.1,128.0 481.0,128.0 481.9,128.0 482.8,128.0 483.7,128.0 484.6,128.0 485.5,128.0 486.4,128.0 487.3,128.0 488.2,128.0 489.1,128.0 490.0,128.0 490.9,128.0 491.8,128.0 492.7,128.0 493.6,125.9 494.5,125.9 495.4,125.9 496.3,125.9 497.2,125.9 498.1,124.4 499.0,124.4 499.9,124.4 500.8,124.4 501.7,124.4 502.6,123.5 503.5,123.5 504.4,123.5 505.3,123.5 506.2,123.5 507.0,123.2 507.9,123.2 508.8,123.2 509.7,123.2 510.6,123.2 511.5,122.9 512.4,122.9 513.3,122.9 514.2,122.9 515.1,122.9 516.0,122.8 516.9,122.8 517.8,122.8 518.7,122.8 519.6,122.8 520.5,122.7 521.4,122.7 522.3,122.7 523.2,122.7 524.1,122.7 525.0,122.5 525.9,122.5 526.8,122.5 527.7,122.5 528.6,122.5 529.5,122.3 530.4,122.3 531.3,122.3 532.2,122.3 533.1,122.3 533.9,122.3 534.8,122.3 535.7,122.3 536.6,122.3 537.5,122.3 538.4,122.3 539.3,122.3 540.2,122.3 541.1,122.3 542.0,122.3 542.9,122.3 543.8,122.3 544.7,122.3 545.6,122.3 546.5,122.3 547.4,122.3 548.3,122.3 549.2,122.3 550.1,122.3 551.0,122.3 551.9,128.3 552.8,128.3 553.7,128.3 554.6,128.3 555.5,128.3 556.4,139.6 557.3,139.6 558.2,139.6 559.1,139.6 560.0,139.6 560.8,150.9 561.7,150.9 562.6,150.9 563.5,150.9 564.4,150.9 565.3,162.1 566.2,162.1 567.1,162.1 568.0,162.1 568.9,162.1 569.8,166.1 570.7,166.1 571.6,166.1 572.5,166.1 573.4,166.1 574.3,166.3 575.2,166.3 576.1,166.3 577.0,166.3 577.9,166.3 578.8,166.5 579.7,166.5 580.6,166.5 581.5,166.5 582.4,166.5 583.3,166.6 584.2,166.6 585.1,166.6 586.0,166.6 586.9,166.6 587.7,166.9 588.6,166.9 589.5,166.9 590.4,166.9 591.3,166.9 592.2,166.9 593.1,166.9 594.0,166.9 594.9,166.9 595.8,166.9 596.7,167.1 597.6,167.1 598.5,167.1 599.4,167.1 600.3,167.1 601.2,167.4 602.1,167.4 603.0,167.4 603.9,167.4 604.8,167.4 605.7,167.7 606.6,167.7 607.5,167.7 608.4,167.7 609.3,167.7 610.2,167.9 611.1,167.9 612.0,167.9 612.9,167.9 613.8,167.9 614.6,167.9 615.5,167.9 616.4,167.9 617.3,167.9 618.2,167.9 619.1,167.9 620.0,167.9 620.9,167.9 621.8,167.9 622.7,167.9 623.6,167.9 624.5,167.9 625.4,167.9 626.3,167.9 627.2,167.9 628.1,167.9 629.0,167.9 629.9,167.9 630.8,167.9 631.7,167.9 632.6,167.8 633.5,167.8 634.4,167.8 635.3,167.8 636.2,167.8 637.1,167.8 638.0,167.8 638.9,167.8 639.8,167.8 640.7,167.8 641.5,167.7 642.4,167.7 643.3,167.7 644.2,167.7 645.1,167.7 646.0,167.0 646.9,167.0 647.8,167.0 648.7,167.0 649.6,167.0 650.5,166.4 651.4,166.4 652.3,166.4 653.2,166.4 654.1,166.4 655.0,158.4 655.9,158.4 656.8,158.4 657.7,158.4 658.6,158.4 659.5,151.2 660.4,151.2 661.3,151.2 662.2,151.2 663.1,151.2 664.0,147.0 664.9,147.0 665.8,147.0 666.7,147.0 667.6,147.0" fill="none" stroke="var(--ember)" stroke-width="1.1" stroke-linejoin="round"></polyline>
+          <rect x="130.0" y="174.0" width="174.9" height="7.0" fill="var(--ember)"></rect>
+          <rect x="336.2" y="174.0" width="58.3" height="7.0" fill="var(--ember)"></rect>
+          <rect x="434.9" y="174.0" width="130.0" height="7.0" fill="var(--ember)"></rect>
+          <rect x="654.5" y="174.0" width="13.5" height="7.0" fill="var(--ember)"></rect>
+          <rect x="654.5" y="183.0" width="13.5" height="3.0" fill="var(--ink)"></rect>
+          <text x="120.0" y="142.0" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="10" fill="var(--ember)">CatBoost c26</text>
+          <text x="120.0" y="154.0" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="8.5" fill="var(--ink-3)">frame 2 s</text>
+          <rect x="140.4" y="196.0" width="22.6" height="46.0" fill="var(--ink-3)" opacity="0.10"></rect>
+          <rect x="188.2" y="196.0" width="47.8" height="46.0" fill="var(--ink-3)" opacity="0.10"></rect>
+          <rect x="267.9" y="196.0" width="27.7" height="46.0" fill="var(--ink-3)" opacity="0.10"></rect>
+          <rect x="342.2" y="196.0" width="40.7" height="46.0" fill="var(--ink-3)" opacity="0.10"></rect>
+          <rect x="446.5" y="196.0" width="112.4" height="46.0" fill="var(--ink-3)" opacity="0.10"></rect>
+          <line x1="130.0" y1="242.0" x2="668.0" y2="242.0" stroke="currentColor" stroke-width="1" opacity="0.2"></line>
+          <line x1="130.0" y1="214.4" x2="668.0" y2="214.4" stroke="currentColor" stroke-width="1" opacity="0.5" stroke-dasharray="3 3"></line>
+          <text x="672.0" y="217.4" font-family="IBM Plex Mono, monospace" font-size="8.5" fill="var(--ink-3)">onset</text>
+          <line x1="130.0" y1="228.2" x2="668.0" y2="228.2" stroke="currentColor" stroke-width="1" opacity="0.5" stroke-dasharray="3 3"></line>
+          <text x="672.0" y="231.2" font-family="IBM Plex Mono, monospace" font-size="8.5" fill="var(--ink-3)">cont.</text>
+          <polyline points="130.4,226.1 131.3,224.2 132.2,222.6 133.1,220.5 134.0,217.8 134.9,214.4 135.8,211.3 136.7,207.5 137.6,204.0 138.5,200.8 139.4,198.8 140.3,197.5 141.2,197.4 142.1,197.3 143.0,197.1 143.9,197.1 144.8,197.0 145.7,197.0 146.6,197.0 147.5,197.0 148.4,197.0 149.3,197.0 150.2,197.0 151.1,197.0 152.0,197.0 152.9,197.0 153.8,197.0 154.7,197.0 155.6,197.0 156.5,197.0 157.3,197.0 158.2,197.0 159.1,197.0 160.0,197.1 160.9,197.1 161.8,197.3 162.7,197.4 163.6,198.1 164.5,200.0 165.4,201.4 166.3,201.4 167.2,201.4 168.1,201.4 169.0,201.4 169.9,201.4 170.8,201.4 171.7,201.4 172.6,201.4 173.5,201.4 174.4,201.4 175.3,201.4 176.2,201.4 177.1,201.4 178.0,201.4 178.9,201.4 179.8,201.4 180.7,201.4 181.6,201.4 182.5,201.4 183.4,201.4 184.2,199.2 185.1,197.7 186.0,196.7 186.9,196.2 187.8,196.1 188.7,196.0 189.6,196.0 190.5,196.0 191.4,196.0 192.3,196.0 193.2,196.0 194.1,196.0 195.0,196.0 195.9,196.0 196.8,196.0 197.7,196.0 198.6,196.0 199.5,196.0 200.4,196.0 201.3,196.0 202.2,196.0 203.1,196.0 204.0,196.0 204.9,196.0 205.8,196.0 206.7,196.0 207.6,196.0 208.5,196.0 209.4,196.0 210.3,196.0 211.1,196.0 212.0,196.0 212.9,196.0 213.8,196.0 214.7,196.0 215.6,196.0 216.5,196.0 217.4,196.0 218.3,196.0 219.2,196.0 220.1,196.0 221.0,196.0 221.9,196.0 222.8,196.0 223.7,196.0 224.6,196.0 225.5,196.0 226.4,196.0 227.3,196.0 228.2,196.0 229.1,196.0 230.0,196.0 230.9,196.0 231.8,196.0 232.7,196.0 233.6,196.0 234.5,196.1 235.4,196.2 236.3,196.8 237.2,198.9 238.0,202.7 238.9,207.2 239.8,212.6 240.7,216.0 241.6,218.5 242.5,218.5 243.4,218.5 244.3,218.5 245.2,218.5 246.1,218.5 247.0,218.5 247.9,218.5 248.8,218.5 249.7,218.5 250.6,218.5 251.5,218.5 252.4,218.5 253.3,218.5 254.2,218.5 255.1,218.5 256.0,218.5 256.9,218.5 257.8,218.5 258.7,218.5 259.6,218.5 260.5,215.5 261.4,212.3 262.3,209.6 263.2,205.4 264.1,203.1 264.9,200.5 265.8,199.1 266.7,197.4 267.6,196.8 268.5,196.5 269.4,196.5 270.3,196.5 271.2,196.5 272.1,196.5 273.0,196.5 273.9,196.4 274.8,196.4 275.7,196.4 276.6,196.4 277.5,196.4 278.4,196.4 279.3,196.4 280.2,196.4 281.1,196.4 282.0,196.4 282.9,196.4 283.8,196.4 284.7,196.4 285.6,196.4 286.5,196.4 287.4,196.5 288.3,196.5 289.2,196.5 290.1,196.5 291.0,196.5 291.8,196.5 292.7,197.0 293.6,198.1 294.5,200.4 295.4,203.4 296.3,206.4 297.2,210.0 298.1,213.8 299.0,215.3 299.9,218.7 300.8,221.5 301.7,224.6 302.6,226.2 303.5,229.3 304.4,231.4 305.3,232.6 306.2,234.1 307.1,236.0 308.0,236.5 308.9,236.5 309.8,236.5 310.7,236.5 311.6,236.5 312.5,236.5 313.4,236.5 314.3,236.5 315.2,236.5 316.1,236.5 317.0,236.5 317.9,236.5 318.7,236.5 319.6,236.5 320.5,236.5 321.4,236.5 322.3,236.5 323.2,236.5 324.1,236.5 325.0,236.5 325.9,236.5 326.8,236.5 327.7,234.5 328.6,233.6 329.5,230.8 330.4,228.8 331.3,228.7 332.2,227.4 333.1,224.3 334.0,220.6 334.9,218.4 335.8,215.0 336.7,211.9 337.6,207.5 338.5,204.3 339.4,200.6 340.3,197.7 341.2,196.6 342.1,196.2 343.0,196.0 343.9,196.0 344.8,196.0 345.6,196.0 346.5,196.0 347.4,196.0 348.3,196.0 349.2,196.0 350.1,196.0 351.0,196.0 351.9,196.0 352.8,196.0 353.7,196.0 354.6,196.0 355.5,196.0 356.4,196.0 357.3,196.0 358.2,196.0 359.1,196.0 360.0,196.0 360.9,196.0 361.8,196.0 362.7,196.0 363.6,196.0 364.5,196.0 365.4,196.0 366.3,196.0 367.2,196.0 368.1,196.0 369.0,196.0 369.9,196.0 370.8,196.0 371.7,196.0 372.5,196.0 373.4,196.0 374.3,196.0 375.2,196.0 376.1,196.0 377.0,196.0 377.9,196.0 378.8,196.0 379.7,196.0 380.6,196.0 381.5,196.0 382.4,196.0 383.3,196.1 384.2,196.5 385.1,197.5 386.0,199.4 386.9,202.4 387.8,205.0 388.7,209.8 389.6,212.4 390.5,215.1 391.4,217.9 392.3,220.7 393.2,222.9 394.1,224.9 395.0,228.1 395.9,230.5 396.8,232.5 397.7,233.6 398.6,235.3 399.4,236.5 400.3,237.3 401.2,237.3 402.1,237.5 403.0,237.6 403.9,240.0 404.8,241.7 405.7,241.8 406.6,241.8 407.5,241.8 408.4,241.8 409.3,241.8 410.2,241.8 411.1,241.8 412.0,241.8 412.9,241.8 413.8,241.8 414.7,241.8 415.6,241.8 416.5,241.8 417.4,241.8 418.3,241.8 419.2,241.8 420.1,241.8 421.0,241.8 421.9,241.8 422.8,241.8 423.7,241.7 424.6,241.7 425.5,241.2 426.3,238.9 427.2,236.5 428.1,235.3 429.0,234.9 429.9,234.7 430.8,233.8 431.7,232.0 432.6,229.0 433.5,226.4 434.4,223.8 435.3,220.5 436.2,218.9 437.1,215.9 438.0,211.4 438.9,207.8 439.8,204.8 440.7,202.5 441.6,201.4 442.5,200.1 443.4,199.5 444.3,198.9 445.2,198.8 446.1,198.8 447.0,198.4 447.9,198.2 448.8,197.9 449.7,197.7 450.6,197.6 451.5,197.4 452.4,197.4 453.2,197.3 454.1,197.3 455.0,197.2 455.9,197.2 456.8,197.1 457.7,197.1 458.6,197.1 459.5,197.1 460.4,197.1 461.3,197.1 462.2,197.0 463.1,197.0 464.0,197.0 464.9,196.9 465.8,196.9 466.7,196.9 467.6,196.8 468.5,196.8 469.4,196.8 470.3,196.7 471.2,196.5 472.1,196.5 473.0,196.5 473.9,196.4 474.8,196.4 475.7,196.4 476.6,196.2 477.5,196.2 478.4,196.2 479.3,196.2 480.1,196.2 481.0,196.2 481.9,196.1 482.8,196.1 483.7,196.1 484.6,196.1 485.5,196.1 486.4,196.1 487.3,196.1 488.2,196.1 489.1,196.1 490.0,196.1 490.9,196.1 491.8,196.1 492.7,196.1 493.6,196.1 494.5,196.1 495.4,196.1 496.3,196.1 497.2,196.1 498.1,196.1 499.0,196.1 499.9,196.1 500.8,196.1 501.7,196.1 502.6,196.1 503.5,196.0 504.4,196.0 505.3,196.0 506.2,196.0 507.0,196.0 507.9,196.0 508.8,196.0 509.7,196.0 510.6,196.0 511.5,196.0 512.4,196.0 513.3,196.0 514.2,196.0 515.1,196.0 516.0,196.0 516.9,196.0 517.8,196.0 518.7,196.0 519.6,196.0 520.5,196.0 521.4,196.0 522.3,196.0 523.2,196.0 524.1,196.0 525.0,196.0 525.9,196.0 526.8,196.0 527.7,196.0 528.6,196.0 529.5,196.0 530.4,196.0 531.3,196.0 532.2,196.0 533.1,196.0 533.9,196.0 534.8,196.0 535.7,196.0 536.6,196.0 537.5,196.0 538.4,196.0 539.3,196.0 540.2,196.0 541.1,196.0 542.0,196.0 542.9,196.0 543.8,196.0 544.7,196.0 545.6,196.0 546.5,196.0 547.4,196.0 548.3,196.0 549.2,196.0 550.1,196.0 551.0,196.0 551.9,196.0 552.8,196.0 553.7,196.0 554.6,196.0 555.5,196.0 556.4,196.1 557.3,196.3 558.2,196.7 559.1,197.9 560.0,199.0 560.8,201.7 561.7,203.8 562.6,206.8 563.5,209.7 564.4,214.1 565.3,218.3 566.2,222.2 567.1,226.0 568.0,228.2 568.9,231.0 569.8,232.5 570.7,233.7 571.6,235.6 572.5,236.2 573.4,236.8 574.3,237.1 575.2,237.5 576.1,238.4 577.0,240.7 577.9,241.9 578.8,242.0 579.7,242.0 580.6,242.0 581.5,242.0 582.4,242.0 583.3,242.0 584.2,242.0 585.1,242.0 586.0,242.0 586.9,242.0 587.7,242.0 588.6,242.0 589.5,242.0 590.4,242.0 591.3,242.0 592.2,242.0 593.1,242.0 594.0,242.0 594.9,242.0 595.8,242.0 596.7,242.0 597.6,242.0 598.5,242.0 599.4,242.0 600.3,242.0 601.2,242.0 602.1,242.0 603.0,242.0 603.9,242.0 604.8,242.0 605.7,242.0 606.6,242.0 607.5,242.0 608.4,242.0 609.3,242.0 610.2,242.0 611.1,242.0 612.0,242.0 612.9,242.0 613.8,242.0 614.6,242.0 615.5,242.0 616.4,242.0 617.3,242.0 618.2,242.0 619.1,242.0 620.0,242.0 620.9,242.0 621.8,242.0 622.7,242.0 623.6,242.0 624.5,242.0 625.4,242.0 626.3,242.0 627.2,242.0 628.1,242.0 629.0,242.0 629.9,242.0 630.8,242.0 631.7,242.0 632.6,242.0 633.5,242.0 634.4,242.0 635.3,242.0 636.2,242.0 637.1,242.0 638.0,242.0 638.9,242.0 639.8,242.0 640.7,242.0 641.5,242.0 642.4,242.0 643.3,242.0 644.2,242.0 645.1,242.0 646.0,242.0 646.9,242.0 647.8,242.0 648.7,242.0 649.6,242.0 650.5,242.0 651.4,242.0 652.3,242.0 653.2,242.0 654.1,242.0 655.0,242.0 655.9,242.0 656.8,242.0 657.7,242.0 658.6,242.0 659.5,242.0 660.4,242.0 661.3,242.0 662.2,242.0 663.1,242.0 664.0,242.0 664.9,242.0 665.8,242.0 666.7,241.9 667.6,241.9" fill="none" stroke="var(--signal)" stroke-width="1.1" stroke-linejoin="round"></polyline>
+          <rect x="130.0" y="248.0" width="173.1" height="7.0" fill="var(--signal)"></rect>
+          <rect x="331.8" y="248.0" width="63.7" height="7.0" fill="var(--signal)"></rect>
+          <rect x="433.1" y="248.0" width="134.5" height="7.0" fill="var(--signal)"></rect>
+          <text x="120.0" y="216.0" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="10" fill="var(--signal)">U-Net c27</text>
+          <text x="120.0" y="228.0" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="8.5" fill="var(--ink-3)">frame 0.1 s</text>
+          <text x="130.0" y="282.0" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="9" fill="currentColor">60</text>
+          <text x="219.7" y="282.0" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="9" fill="currentColor">70</text>
+          <text x="309.3" y="282.0" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="9" fill="currentColor">80</text>
+          <text x="399.0" y="282.0" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="9" fill="currentColor">90</text>
+          <text x="488.7" y="282.0" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="9" fill="currentColor">100</text>
+          <text x="578.3" y="282.0" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="9" fill="currentColor">110</text>
+          <text x="668.0" y="282.0" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="9" fill="currentColor">120</text>
+          <text x="399.0" y="298.0" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="9.5" fill="var(--ink-3)">seconds into 20240209_M8_MAT (test_M8)</text>
+        </svg>
+      </div>
+      <figcaption>Illustrative, not evidence. Rule fixed before the figure was first drawn: take the test animal with the lower median CatBoost c26 false-alarm rate (test_M8), and in its recording the first whole minute that holds at least one annotated event and at least one CatBoost c26 false alarm. Grey bands: annotated events. Each trace is shown after its pipeline's smoothing, with its onset and continuation thresholds; coloured bars are predicted events and black ticks under them are the predicted events the scorer counts as false alarms. Traces: refit runs <code>12924ccf…</code> and <code>6b79e072…</code>; events match the logged pipeline runs <code>ca3a45c6…</code> and <code>e589f998…</code>.</figcaption>
+    </figure>
+<!-- /block:fig-test-excerpt -->
+  </section>
+
+  <section id="context">
+    <h2>Context: the benchmark, v1 and compute</h2>
+    <p class="lede">
+      None of these is a v2 comparison with a test behind it. The benchmark is published and
+      cited, not re-run. v1's numbers come from its own pipelines and scoring on the same 10
+      animals.
+    </p>
+<!-- block:context -->
+    <div class="tablewrap">
+      <table class="plain">
+        <thead><tr><th></th><th class="num">sample F1</th><th class="num">sample precision</th><th class="num">sample recall</th><th class="num">source</th></tr></thead>
+        <tbody>
+          <tr><td>AugUNet1D</td><td class="num">0.90</td><td class="num">0.91</td><td class="num">0.90</td><td class="num">published (arXiv:2601.00459), cited, not re-run</td></tr>
+          <tr><td>Twin Peaks</td><td class="num">–</td><td class="num">0.67</td><td class="num">0.81</td><td class="num">published (arXiv:2601.00459), cited, not re-run</td></tr>
+          <tr><td>U-Net c27 · frozen</td><td class="num">0.745</td><td class="num">0.603</td><td class="num">0.983</td><td class="num">v2 test split, run <code>e589f998…</code></td></tr>
+          <tr><td>U-Net untuned · frozen</td><td class="num">0.867</td><td class="num">0.785</td><td class="num">0.972</td><td class="num">v2 test split, run <code>ccfe4efc…</code></td></tr>
+          <tr><td>CatBoost c26 · frozen</td><td class="num">0.438</td><td class="num">0.299</td><td class="num">0.956</td><td class="num">v2 test split, run <code>ca3a45c6…</code></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="note">The benchmark's numbers come from the paper as v1 cited them. Its scoring
+      may differ from v2's, so the comparison is indicative only.</p>
+    <div class="tablewrap">
+      <table class="plain">
+        <thead><tr><th></th><th class="num">event F1</th><th class="num">false alarms / h</th><th class="num">source</th></tr></thead>
+        <tbody>
+          <tr><td>v1 feature pipeline</td><td class="num">0.622</td><td class="num">36.3</td><td class="num">v1 README (tag v1-complete)</td></tr>
+          <tr><td>v1 U-Net</td><td class="num">0.912</td><td class="num">5.4</td><td class="num">v1 README (tag v1-complete)</td></tr>
+          <tr><td>CatBoost c26 · frozen</td><td class="num">0.680</td><td class="num">23.9</td><td class="num">run <code>ca3a45c6…</code></td></tr>
+          <tr><td>U-Net c27 · frozen</td><td class="num">0.909</td><td class="num">4.4</td><td class="num">run <code>e589f998…</code></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="note">v1 scored with its own pipelines and scoring; context only.</p>
+    <div class="tablewrap">
+      <table class="plain">
+        <thead><tr><th>U-Net compute</th><th class="num">hours</th><th class="num">source</th></tr></thead>
+        <tbody>
+          <tr><td>development (features 005–007)</td><td class="num">22.9</td><td class="num">summed from the logged U-Net runs</td></tr>
+          <tr><td>rehearsal (feature 008)</td><td class="num">0.4</td><td class="num">measured; 008 research R8 (not an MLflow run)</td></tr>
+          <tr><td>test-split refits and prediction</td><td class="num">0.94</td><td class="num">run <code>26b2f652…</code>, compute.json</td></tr>
+          <tr><td><b>total</b></td><td class="num"><b>24.3</b></td><td class="num">budget 24 h</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="note">CatBoost's four test-split refits took 17 minutes in all.
+      The U-Net total is over the 24 h budget; the owner allowed exceeding it before the test-split run.</p>
+<!-- /block:context -->
+    <p>
+      The rise in CatBoost's false alarms from development to the test split is reported,
+      not explained. v1 attributed its own, larger rise on this split to a shift in
+      high-frequency features. v2's runs do not separate that from other differences
+      between the training and test recordings, so v2 asserts no cause.
+    </p>
+  </section>
+
+  <footer>
+    <span>Status: v2 complete (features 001&ndash;009). Generated blocks on this page are
+      written by <code>experiments/make_writeup.py</code> from the runs they cite.</span>
+    <span>Terms follow <a href="glossary.md">docs/glossary.md</a>. Project rules:
+      <a href="../.specify/memory/constitution.md">constitution</a>, Principles II, V, VI and VIII.</span>
+  </footer>
+
+</div>
+</body>
+</html>

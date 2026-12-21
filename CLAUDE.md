@@ -6,7 +6,8 @@ live in `specs/`. Read the constitution before planning or writing code.
 
 ## Status
 
-v2 rebuild in progress. v1 is archived at git tag `v1-complete` (worktree
+v2 complete (features 001–009). The write-up is in `docs/`; its generated blocks are
+written by `experiments/make_writeup.py`. v1 is archived at git tag `v1-complete` (worktree
 `../mouse-seizure-v1`). Consult it for reference only; do not copy code from it without a spec
 that calls for it.
 
