@@ -1,0 +1,441 @@
+{
+ "alpha": 0.05,
+ "benchmark": {
+  "AugUNet1D": {
+   "sample_f1": 0.9,
+   "sample_precision": 0.91,
+   "sample_recall": 0.9
+  },
+  "Twin Peaks": {
+   "sample_precision": 0.67,
+   "sample_recall": 0.81
+  },
+  "source": "arXiv:2601.00459, as cited by v1; published, not computed here"
+ },
+ "cache_key": "9e74b7841c4dec8c18f4eb3c9b007adc6c4353df436cd4e1563fcff5e90dd897",
+ "catboost_base": {
+  "allow_writing_files": false,
+  "random_seed": 0,
+  "thread_count": -1,
+  "verbose": 0
+ },
+ "code_hash": "992fed4ae61cf61578f657295a4bd7cefb753650db50781db84f4ec8411c1262",
+ "comparisons": [
+  {
+   "a": "unet-c27/frozen/seed0",
+   "b": "catboost-c26/frozen/seed0",
+   "comparison": "family",
+   "metrics": [
+    "event_sensitivity",
+    "false_alarms_per_hour",
+    "event_f1",
+    "event_precision",
+    "sample_f1",
+    "sample_precision",
+    "sample_recall",
+    "cohen_kappa"
+   ]
+  },
+  {
+   "a": "catboost-c26/frozen/seed0",
+   "b": "catboost-untuned/frozen/seed0",
+   "comparison": "model:catboost",
+   "metrics": [
+    "event_sensitivity",
+    "false_alarms_per_hour",
+    "event_f1",
+    "event_precision",
+    "sample_f1",
+    "sample_precision",
+    "sample_recall",
+    "cohen_kappa",
+    "auprc"
+   ]
+  },
+  {
+   "a": "unet-c27/frozen/seed0",
+   "b": "unet-untuned/frozen/seed0",
+   "comparison": "model:unet",
+   "metrics": [
+    "event_sensitivity",
+    "false_alarms_per_hour",
+    "event_f1",
+    "event_precision",
+    "sample_f1",
+    "sample_precision",
+    "sample_recall",
+    "cohen_kappa",
+    "auprc"
+   ]
+  },
+  {
+   "a": "catboost-c26/frozen/seed0",
+   "b": "catboost-c26/provisional/seed0",
+   "comparison": "postprocessing:catboost",
+   "metrics": [
+    "event_sensitivity",
+    "false_alarms_per_hour",
+    "event_f1",
+    "event_precision",
+    "sample_f1",
+    "sample_precision",
+    "sample_recall",
+    "cohen_kappa"
+   ]
+  },
+  {
+   "a": "unet-c27/frozen/seed0",
+   "b": "unet-c27/provisional/seed0",
+   "comparison": "postprocessing:unet",
+   "metrics": [
+    "event_sensitivity",
+    "false_alarms_per_hour",
+    "event_f1",
+    "event_precision",
+    "sample_f1",
+    "sample_precision",
+    "sample_recall",
+    "cohen_kappa"
+   ]
+  }
+ ],
+ "cpu_count": 10,
+ "excluded_recordings": [],
+ "experiment": "test-split",
+ "feature": "008-test-split-evaluation",
+ "features": {
+  "descriptors": [
+   "log_var",
+   "log_line_length",
+   "kurtosis",
+   "rel_power_4_10"
+  ],
+  "features_version": 1,
+  "label_rule": "majority",
+  "rel_power_band": [
+   4.0,
+   10.0
+  ],
+  "rel_power_total": [
+   1.0,
+   40.0
+  ],
+  "step_s": 0.5,
+  "window_s": 2.0
+ },
+ "final_seed_rule": "CatBoost: random_seed = seed, screening seed as in development. U-Net: fold seed seed * 1000 + 8, the number of training animals; development folds use 0-7.",
+ "hash": "ca2ff05bb54ef2c2c03dd96d6e70975d84e7dca0396a4d051793014c9f5c79e2",
+ "metrics": [
+  "event_sensitivity",
+  "false_alarms_per_hour",
+  "event_f1",
+  "event_precision",
+  "sample_f1",
+  "sample_precision",
+  "sample_recall",
+  "cohen_kappa",
+  "auprc"
+ ],
+ "not_reported": [
+  "burden_error_eph",
+  "abs_burden_error_eph"
+ ],
+ "pipelines": [
+  {
+   "kind": "frozen",
+   "name": "catboost-c26/frozen/seed0",
+   "recipe": "catboost-c26",
+   "role": "primary",
+   "seed": 0
+  },
+  {
+   "kind": "provisional",
+   "name": "catboost-c26/provisional/seed0",
+   "recipe": "catboost-c26",
+   "role": "provisional",
+   "seed": 0
+  },
+  {
+   "kind": "frozen",
+   "name": "catboost-c26/frozen/seed1",
+   "recipe": "catboost-c26",
+   "role": "seed_spread",
+   "seed": 1
+  },
+  {
+   "kind": "frozen",
+   "name": "catboost-c26/frozen/seed2",
+   "recipe": "catboost-c26",
+   "role": "seed_spread",
+   "seed": 2
+  },
+  {
+   "kind": "frozen",
+   "name": "catboost-untuned/frozen/seed0",
+   "recipe": "catboost-untuned",
+   "role": "untuned",
+   "seed": 0
+  },
+  {
+   "kind": "frozen",
+   "name": "unet-c27/frozen/seed0",
+   "recipe": "unet-c27",
+   "role": "primary",
+   "seed": 0
+  },
+  {
+   "kind": "provisional",
+   "name": "unet-c27/provisional/seed0",
+   "recipe": "unet-c27",
+   "role": "provisional",
+   "seed": 0
+  },
+  {
+   "kind": "frozen",
+   "name": "unet-c27/frozen/seed1",
+   "recipe": "unet-c27",
+   "role": "seed_spread",
+   "seed": 1
+  },
+  {
+   "kind": "frozen",
+   "name": "unet-c27/frozen/seed2",
+   "recipe": "unet-c27",
+   "role": "seed_spread",
+   "seed": 2
+  },
+  {
+   "kind": "frozen",
+   "name": "unet-untuned/frozen/seed0",
+   "recipe": "unet-untuned",
+   "role": "untuned",
+   "seed": 0
+  }
+ ],
+ "provisional_setting": {
+  "continuation": 0.5,
+  "merge_gap_s": 0.5,
+  "min_duration_s": 1.0,
+  "onset": 0.5,
+  "smooth_s": 0.0
+ },
+ "recipes": [
+  {
+   "development_seed": 0,
+   "family": "catboost",
+   "frozen_setting": {
+    "continuation": 0.2,
+    "merge_gap_s": 2.0,
+    "min_duration_s": 4.0,
+    "onset": 0.5,
+    "smooth_s": 4.0
+   },
+   "frozen_setting_id": 4053,
+   "name": "catboost-c26",
+   "params": {
+    "auto_class_weights": "SqrtBalanced",
+    "depth": "8",
+    "iterations": "1132",
+    "l2_leaf_reg": "1.5749473408104675",
+    "learning_rate": "0.05187630297482868",
+    "random_strength": "0.1616578621821231",
+    "subsample": "0.7737390010456774"
+   },
+   "seeds": [
+    0,
+    1,
+    2
+   ],
+   "source_run_id": "5620feb8bdf040a9bf4deaf5ef61b02a",
+   "stage2_run_id": "40043f761e1244669cbc51cedd39aff8",
+   "tuned": true,
+   "window_s": 2.0
+  },
+  {
+   "development_seed": 0,
+   "family": "catboost",
+   "frozen_setting": {
+    "continuation": 0.1,
+    "merge_gap_s": 2.0,
+    "min_duration_s": 4.0,
+    "onset": 0.3,
+    "smooth_s": 4.0
+   },
+   "frozen_setting_id": 2133,
+   "name": "catboost-untuned",
+   "params": {},
+   "seeds": [
+    0
+   ],
+   "source_run_id": "b2ed33ac18634e498775ec43d2f7f880",
+   "stage2_run_id": "dfa9ee32a3514fae8bf2c70a0aec4ebd",
+   "tuned": false,
+   "window_s": 2.0
+  },
+  {
+   "development_seed": 0,
+   "family": "unet",
+   "frozen_setting": {
+    "continuation": 0.3,
+    "merge_gap_s": 1.0,
+    "min_duration_s": 4.0,
+    "onset": 0.6,
+    "smooth_s": 4.0
+   },
+   "frozen_setting_id": 5005,
+   "name": "unet-c27",
+   "params": {
+    "batch_size": "32",
+    "bce_weight": "0.7651348924711268",
+    "dice_smooth": "1.0",
+    "kernel": "15",
+    "log_every": "25",
+    "margin_n": "2048",
+    "max_lr": "0.0009682838076131602",
+    "piece_n": "16384",
+    "positive_fraction": "0.35336611464738316",
+    "predict_batch": "32",
+    "segment_s": "10.0",
+    "steps": "2744",
+    "weight_decay": "0.0001",
+    "widths": "16,32,64,128,256"
+   },
+   "seeds": [
+    0,
+    1,
+    2
+   ],
+   "source_run_id": "eb9be498261b4180b8c3b707b46a39d7",
+   "stage2_run_id": "9ad7620c40074c9899151e0ecfa91e65",
+   "tuned": true,
+   "window_s": 0.1
+  },
+  {
+   "development_seed": 0,
+   "family": "unet",
+   "frozen_setting": {
+    "continuation": 0.55,
+    "merge_gap_s": 2.0,
+    "min_duration_s": 2.0,
+    "onset": 0.85,
+    "smooth_s": 4.0
+   },
+   "frozen_setting_id": 7891,
+   "name": "unet-untuned",
+   "params": {
+    "batch_size": "16",
+    "bce_weight": "0.5",
+    "dice_smooth": "1.0",
+    "kernel": "9",
+    "log_every": "25",
+    "margin_n": "1024",
+    "max_lr": "0.002",
+    "piece_n": "8192",
+    "positive_fraction": "0.5",
+    "predict_batch": "32",
+    "segment_s": "20.0",
+    "steps": "2500",
+    "weight_decay": "0.0001",
+    "widths": "16,32,64,128"
+   },
+   "seeds": [
+    0
+   ],
+   "source_run_id": "ff8b2e5409c64218b0f61e025f4722ef",
+   "stage2_run_id": "b42d9f747d3c49f2a12bff4761b34ee3",
+   "tuned": false,
+   "window_s": 0.1
+  }
+ ],
+ "scoring": {
+  "maxEventDuration": 60.0,
+  "minDurationBetweenEvents": 0.5,
+  "minOverlap": 0.0,
+  "toleranceEnd": 0.5,
+  "toleranceStart": 0.5
+ },
+ "screening": {
+  "fdr_level": 0.05,
+  "match_window_s": [
+   10.0,
+   60.0
+  ],
+  "min_votes": 4,
+  "n_probes": 3,
+  "seed": 0
+ },
+ "signal": {
+  "bandpass": [
+   1.0,
+   100.0
+  ],
+  "filter_order": 4,
+  "notch": "none",
+  "target_fs": 400
+ },
+ "test_recordings": [
+  "20240209_M10_MAT",
+  "20240209_M1_MAT",
+  "20240209_M2_MAT",
+  "20240209_M3_MAT",
+  "20240209_M4_MAT",
+  "20240209_M5_MAT",
+  "20240209_M6_MAT",
+  "20240209_M7_MAT",
+  "20240209_M8_MAT",
+  "20240209_M9_MAT"
+ ],
+ "training_recordings": [
+  "Day1_M1",
+  "Day1_M2",
+  "Day1_M3",
+  "Day1_M4",
+  "Day1_M5",
+  "Day1_M6",
+  "Day1_M8",
+  "Day1_M9",
+  "Day2_M1",
+  "Day2_M2",
+  "Day2_M3",
+  "Day2_M4",
+  "Day2_M5",
+  "Day2_M6",
+  "Day2_M8",
+  "Day2_M9",
+  "Day3_M1",
+  "Day3_M2",
+  "Day3_M3",
+  "Day3_M4",
+  "Day3_M5",
+  "Day3_M6",
+  "Day3_M8",
+  "Day3_M9",
+  "Day4_M1",
+  "Day4_M2",
+  "Day4_M3",
+  "Day4_M4",
+  "Day4_M5",
+  "Day4_M6",
+  "Day4_M8",
+  "Day4_M9",
+  "Day5_M1",
+  "Day5_M2",
+  "Day5_M3",
+  "Day5_M4",
+  "Day5_M5",
+  "Day5_M6",
+  "Day5_M8",
+  "Day5_M9"
+ ],
+ "v1_test": {
+  "U-Net": {
+   "event_f1": 0.912,
+   "false_alarms_per_hour": 5.4
+  },
+  "feature pipeline": {
+   "event_f1": 0.622,
+   "false_alarms_per_hour": 36.3
+  },
+  "source": "v1 README (tag v1-complete); v1's pipelines and scoring"
+ }
+}

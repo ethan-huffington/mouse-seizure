@@ -61,6 +61,7 @@ def make_fit_fold(params: dict | None = None) -> FitFold:
                 "learning_rate": str(model.get_all_params()["learning_rate"]),
             },
             metrics={"probe_failures": float(screening.probe_failures)},
+            model=model,
         )
 
     return fit_fold

@@ -57,6 +57,8 @@ class FoldFit:
     """Per-fold params, logged to the child run."""
     metrics: dict[str, float] = field(default_factory=dict)
     """Per-fold metrics from fitting (not scoring), logged to the child run."""
+    model: object = None
+    """The fitted model, so a refit can be saved (008 FR-021); not logged by LOAO."""
 
 
 FitFold = Callable[[Fold, dict[str, list[pl.DataFrame]]], FoldFit]

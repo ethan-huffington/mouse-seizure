@@ -498,3 +498,79 @@ search score is 006's configuration 0."""
 CATBOOST_STAGE2_SUMMARY = "57893aad8b034010b75610bd9bc8b35b"
 """Feature 004's stage-2 summary run: CatBoost's chosen pipeline (c26), the other side of
 007's cross-model comparison (FR-015)."""
+
+
+# --- 008: test-split evaluation -----------------------------------------------------
+
+
+@dataclass(frozen=True)
+class FinalRecipe:
+    """One frozen model recipe to refit on all 8 training animals (008 data-model Recipe)."""
+
+    name: str
+    family: str
+    """``catboost`` or ``unet``."""
+    source_run_id: str
+    """The development LOAO run whose logged params are refit."""
+    stage2_run_id: str
+    """The stage-2 candidate run: frozen setting, fold choices, nested results."""
+    tuned: bool
+    """A chosen model: also evaluated at the provisional setting and at extra seeds."""
+    seeds: tuple[int, ...]
+
+
+FINAL_RECIPES: tuple[FinalRecipe, ...] = (
+    FinalRecipe(
+        "catboost-c26",
+        "catboost",
+        "5620feb8bdf040a9bf4deaf5ef61b02a",
+        "40043f761e1244669cbc51cedd39aff8",
+        True,
+        (0, 1, 2),
+    ),
+    FinalRecipe(
+        "catboost-untuned",
+        "catboost",
+        "b2ed33ac18634e498775ec43d2f7f880",
+        "dfa9ee32a3514fae8bf2c70a0aec4ebd",
+        False,
+        (0,),
+    ),
+    FinalRecipe(
+        "unet-c27",
+        "unet",
+        "eb9be498261b4180b8c3b707b46a39d7",
+        "9ad7620c40074c9899151e0ecfa91e65",
+        True,
+        (0, 1, 2),
+    ),
+    FinalRecipe(
+        "unet-untuned",
+        "unet",
+        "ff8b2e5409c64218b0f61e025f4722ef",
+        "b42d9f747d3c49f2a12bff4761b34ee3",
+        False,
+        (0,),
+    ),
+)
+"""The chosen pipelines of 004 (c26) and 007 (c27), and each family's untuned model
+(008 FR-001, FR-002). Seed 0 is every pipeline's result; seeds 1 and 2 are spread."""
+
+FINAL_EXPERIMENT = "test-split"
+FINAL_REHEARSAL_FOLD = "train_M1"
+"""The training fold the rehearsal reproduces (008 research R4; 006 used it too)."""
+FINAL_ALPHA = 0.05
+
+FINAL_BENCHMARK = {
+    "source": "arXiv:2601.00459, as cited by v1; published, not computed here",
+    "AugUNet1D": {"sample_f1": 0.90, "sample_precision": 0.91, "sample_recall": 0.90},
+    "Twin Peaks": {"sample_precision": 0.67, "sample_recall": 0.81},
+}
+"""Published sample-level numbers on this test split (008 research R9)."""
+
+V1_TEST = {
+    "source": "v1 README (tag v1-complete); v1's pipelines and scoring",
+    "feature pipeline": {"event_f1": 0.622, "false_alarms_per_hour": 36.3},
+    "U-Net": {"event_f1": 0.912, "false_alarms_per_hour": 5.4},
+}
+"""v1's single evaluation of this split, shown as context (Principle II)."""

@@ -297,9 +297,13 @@ def fold_seed(seed: int, fold: Fold | GroupFold) -> int:
     """``seed × 1000`` + the first held-out animal's index among the fold's sorted animals.
 
     For a single-animal fold that is the evaluation animal (feature 005); group folds
-    (006 research R2) use their first held-out animal.
+    (006 research R2) use their first held-out animal. A fold that holds out no animal
+    (008's refit on all training animals) uses the number of animals, an index no
+    development fold has (008 research R1).
     """
     animals = sorted({*fold.held_out, *fold.training_animals})
+    if not fold.held_out:
+        return seed * 1000 + len(animals)
     return seed * 1000 + animals.index(fold.held_out[0])
 
 
@@ -365,6 +369,7 @@ def make_fit_fold(
                 "device": device.type,
             },
             metrics=metrics,
+            model=model,
         )
 
     return fit_fold
