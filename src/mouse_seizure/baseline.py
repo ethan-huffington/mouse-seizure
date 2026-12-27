@@ -1,4 +1,4 @@
-"""The untuned logistic-regression baseline (research R3).
+"""The untuned logistic-regression baseline.
 
 Scaffolding for feature 001: it carries real numbers through every stage. It is not one of
 the compared models.

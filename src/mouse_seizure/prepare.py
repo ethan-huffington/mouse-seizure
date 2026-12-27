@@ -1,4 +1,4 @@
-"""Prepare every recording once and cache it (spec US1; research R7).
+"""Prepare every recording once and cache it.
 
 Each recording is read, put through the fixed signal chain and saved as float32 signal and
 uint8 mask ``.npy`` files beside one ``manifest.json``. A recording is rebuilt only when

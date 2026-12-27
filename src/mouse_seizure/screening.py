@@ -1,4 +1,4 @@
-"""Per-fold feature screening (002 research R3, R4; FR-007 to FR-009).
+"""Per-fold feature screening.
 
 Screening is feature selection, not artifact handling. For each training animal of a fold:
 1. Draw a locally matched sample. Each event's middle window is paired with one

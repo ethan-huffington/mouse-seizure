@@ -1,8 +1,8 @@
-"""The stage-2 driver, shared by both model families (004 contracts/cli.md; 007 research R3).
+"""The stage-2 driver, shared by both model families.
 
 For each candidate of a ``stage2.Stage2Definition``: load its out-of-fold traces at their
 own row width, score every setting of the fixed grid on every animal, check that the
-provisional setting reproduces the source run (SC-002), choose each fold's setting from
+provisional setting reproduces the source run, choose each fold's setting from
 its 7 training animals among the settings within the bridge cap, and score the evaluation
 animal under that choice. Then apply the selection rule, compute the comparisons, the 2 × 2
 table and the rankings, and, if the definition names another family's summary, the
@@ -297,7 +297,7 @@ def main(d: Stage2Definition, argv: list[str] | None = None) -> int:
             )
         problems = stage2.check_provisional(table, grid, source_per_animal(c.run_id))
         if problems:
-            print("provisional check FAILED (SC-002); nothing logged:")
+            print("provisional check FAILED; nothing logged:")
             for problem in problems:
                 print(f"  {problem}")
             return 1

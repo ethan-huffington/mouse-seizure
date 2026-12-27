@@ -1,4 +1,4 @@
-"""The fixed signal chain (constitution, Principle VI) and mask-to-event conversion."""
+"""The fixed signal chain and mask-to-event conversion."""
 
 from fractions import Fraction
 

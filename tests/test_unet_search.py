@@ -119,7 +119,7 @@ def test_evaluate_scores_all_animals_and_never_trains_on_held_out(animals) -> No
     for (i, _, lr, extra), fold in zip(calls, folds, strict=True):
         assert lr is None
         trained = extra[f"training_recordings_{i}"].split(",")
-        assert {owner[r] for r in trained} == set(fold.training_animals)  # SC-006
+        assert {owner[r] for r in trained} == set(fold.training_animals)
         assert extra[f"train_seconds_{i}"] > 0
 
 

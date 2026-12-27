@@ -1,4 +1,4 @@
-"""The test-split evaluation of the frozen pipelines (008; contracts/cli.md).
+"""The test-split evaluation of the frozen pipelines (008).
 
     uv run python experiments/final_evaluation.py preregister [--replace]
     caffeinate -s uv run python experiments/final_evaluation.py rehearse [--recipe NAME]
@@ -86,7 +86,7 @@ def cmd_rehearse(args: argparse.Namespace) -> int:
         ):
             for line in r[k]:
                 print(f"  {k}: {line}")
-    print(f"SC-001 {'PASS' if ok else 'FAIL'}")
+    print(f"{'PASS' if ok else 'FAIL'}")
     return 0 if ok else 1
 
 

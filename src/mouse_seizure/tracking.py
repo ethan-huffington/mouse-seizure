@@ -1,7 +1,7 @@
-"""MLflow run records (001 research R2, R8; 002 research R8, R9; contracts/run-record.md).
+"""MLflow run records.
 
 The store is a local SQLite file with the artifact root beside it, both resolved from the
-project root (constitution 1.0.1, Tracking). One cross-validation is one parent run with a
+project root (Tracking). One cross-validation is one parent run with a
 nested child run per evaluation animal.
 """
 
@@ -160,7 +160,7 @@ def log_cv(
 
 
 def load_traces(parent_run_id: str) -> pl.DataFrame:
-    """Every child run's out-of-fold trace, concatenated (002 SC-006).
+    """Every child run's out-of-fold trace, concatenated.
 
     Needs only the parent run ID and the tracking URI set by ``open_experiment``.
     """
@@ -244,7 +244,7 @@ def log_table_run(
         return run.info.run_id
 
 
-# --- stage-1 search records (003 research R9) ----------------------------------------
+# --- stage-1 search records ----------------------------------------
 
 SEARCH_FEATURE = "003-catboost-stage1-search"
 
@@ -397,7 +397,7 @@ def log_search_summary(
 
 
 def unet_hours() -> float:
-    """U-Net GPU hours to date (006 research R5, SC-009).
+    """U-Net GPU hours to date.
 
     Summed ``wall_minutes`` of finished U-Net cross-validation runs (feature 005's and the
     finals), the U-Net search's ``hours_used`` and ``config.UNET_UNLOGGED_HOURS``.
@@ -421,7 +421,7 @@ def unet_hours() -> float:
     return hours
 
 
-# --- stage-2 search records (004 research R12) ---------------------------------------
+# --- stage-2 search records ---------------------------------------
 
 STAGE2_FEATURE = "004-catboost-stage2-search"
 

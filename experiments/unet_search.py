@@ -1,4 +1,4 @@
-"""One chunk of the U-Net stage-1 search (006 US1, US3; contracts/cli.md).
+"""One chunk of the U-Net stage-1 search.
 
     caffeinate -s uv run python experiments/unet_search.py [--limit N]
 
@@ -47,7 +47,7 @@ def describe(t: FrozenTrial, best: float | None) -> str:
 
 
 def search_run_params(study: optuna.Study) -> dict:
-    """The search run's params (contracts/run-record.md)."""
+    """The search run's params."""
     a = study.user_attrs
     params = {
         "folds": " ".join("+".join(pair) for pair in a["folds"]),

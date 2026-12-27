@@ -1,4 +1,4 @@
-"""Build or reuse the feature table of every training recording (002 US1; contracts/cli.md).
+"""Build or reuse the feature table of every training recording.
 
 Exit codes: 0 = every table aligns with its window table and is finite; 1 = a check failed.
 """

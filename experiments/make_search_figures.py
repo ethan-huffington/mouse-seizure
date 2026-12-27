@@ -339,7 +339,7 @@ def history_figure(study: optuna.Study) -> tuple[str, str]:
     return svg, f"{summary}; {title}"
 
 
-# --- 3. stage-2 threshold figure (004 research R13) ----------------------------------
+# --- 3. stage-2 threshold figure ----------------------------------
 
 STAGE2_COLOURS = {"c26": "var(--signal)", "untuned": "var(--ember)"}
 UNET_STAGE2_COLOURS = {"c27": "var(--signal)", "untuned": "var(--ember)"}
@@ -349,8 +349,7 @@ def load_stage2(
     definition: stage2.Stage2Definition | None = None,
 ) -> tuple[str, dict[str, pl.DataFrame], dict, list] | None:
     """The latest stage-2 summary run of a family (CatBoost by default), each candidate's
-    score table restricted to the settings a fold could choose (the summary's bridge cap,
-    FR-004b), the selection and the grid the runs logged."""
+    score table restricted to the settings a fold could choose (the summary's bridge cap), the selection and the grid the runs logged."""
     d = definition or stage2.catboost_definition()
     if not (config.MLFLOW_DIR / "mlflow.db").is_file():
         return None

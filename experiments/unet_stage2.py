@@ -1,4 +1,4 @@
-"""The U-Net stage-2 search: post-processing chosen inside LOAO (007; contracts/cli.md).
+"""The U-Net stage-2 search: post-processing chosen inside LOAO (007).
 
 Runs ``stage2_cli.main`` with feature 007's definition: the four U-Net candidates
 (``config.UNET_CANDIDATES``) read at their 0.1 s trace width, feature 004's grid and

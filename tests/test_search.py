@@ -362,7 +362,7 @@ def test_configurations_table_and_top() -> None:
     assert [t.number for t in search.top(study, 5)] == [1, 2, 0]
 
 
-# --- final-run selection (US2) --------------------------------------------------
+# --- final-run selection --------------------------------------------------
 
 
 def test_top_with_fewer_complete_than_requested() -> None:

@@ -187,12 +187,12 @@ def test_unet_loao_end_to_end(animals) -> None:
         p = a.fold_params[fold.evaluation_animal]
         drawn = p["training_recordings"].split(",")
         assert len(drawn) == 7
-        assert all(f"_{fold.evaluation_animal[6:]}" not in r for r in drawn)  # SC-002
+        assert all(f"_{fold.evaluation_animal[6:]}" not in r for r in drawn)
         assert a.fold_artifacts[fold.evaluation_animal]["training_record"].height == 3
         assert a.fold_metrics[fold.evaluation_animal]["predict_seconds"] > 0
 
     b = _run(animals, seed=0)
-    for animal in TRAIN_IDS:  # SC-003
+    for animal in TRAIN_IDS:
         assert a.traces[animal].equals(b.traces[animal])
     c = _run(animals, seed=1)
     assert not a.traces["train_M1"].equals(c.traces["train_M1"])
@@ -225,7 +225,7 @@ def test_compare_per_animal_matches_by_animal() -> None:
     ("widths", "kernel"), [((4, 8), 3), ((4, 8, 16), 5), ((4,), 9)]
 )
 def test_receptive_bound_holds(widths: tuple[int, ...], kernel: int) -> None:
-    # 006 research R4: perturbing one input sample changes no output beyond the bound.
+    # Perturbing one input sample changes no output beyond the bound.
     params = config.UNetParams(
         widths=widths, kernel=kernel, segment_s=2.0, piece_n=512, margin_n=128
     )

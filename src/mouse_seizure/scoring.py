@@ -1,7 +1,7 @@
-"""Scoring with ``timescoring`` at rodent scale, pooled per animal (research R6).
+"""Scoring with ``timescoring`` at rodent scale, pooled per animal.
 
 Scoring parameters come only from ``config.SCORING``. No function here accepts them, so
-the human-scale defaults cannot be reached by accident (Principle IV).
+the human-scale defaults cannot be reached by accident.
 
 Event-level counts are summed across an animal's recordings, not concatenated, because
 concatenation could merge events across a recording boundary. Sample-level metrics are
@@ -32,7 +32,7 @@ METRIC_JOBS = {
     "auprc": "diagnostic only",
     "event_precision": "diagnostic only",
 }
-"""Each metric's one job (constitution, Principle V)."""
+"""Each metric's one job."""
 
 
 @dataclass(frozen=True)
@@ -85,7 +85,7 @@ def score_recording(
 def false_alarm_events(
     ref_events: np.ndarray, pred_events: np.ndarray, duration_s: float
 ) -> np.ndarray:
-    """``(k, 2)`` predicted events that timescoring counts as false alarms (009 R4).
+    """``(k, 2)`` predicted events that timescoring counts as false alarms.
 
     They are the scorer's own post-processed predicted events whose span holds no
     true-positive mask, so ``len`` of the result equals ``score_recording(...).fp``.
@@ -110,7 +110,7 @@ def _ratio(num: float, den: float) -> float:
 def animal_metrics(
     counts: list[RecordingCounts], labels: np.ndarray, probabilities: np.ndarray
 ) -> dict[str, float]:
-    """Every per-animal metric (data-model.md). Undefined values are NaN, never 0."""
+    """Every per-animal metric. Undefined values are NaN, never 0."""
     tp = sum(c.tp for c in counts)
     fp = sum(c.fp for c in counts)
     ref = sum(c.ref_true for c in counts)

@@ -1,4 +1,4 @@
-"""Prepare and validate all recordings (spec US1; contracts/cli.md).
+"""Prepare and validate all recordings.
 
 Exit codes: 0 = totals match, 1 = a training total mismatches, 2 = a file cannot be read.
 """
@@ -57,7 +57,7 @@ def main() -> int:
     if bad:
         print("\nTRAINING TOTALS MISMATCH:\n  " + "\n  ".join(bad), file=sys.stderr)
         return 1
-    print("training totals match SC-001")
+    print("training totals match the published counts")
     return 0
 
 

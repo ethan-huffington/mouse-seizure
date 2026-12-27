@@ -1,9 +1,9 @@
 """The U-Net's stage-1 search: its definition and evaluation (feature 006).
 
-The generic machinery is ``search``'s (006 research R1). This module supplies what is
+The generic machinery is ``search``'s. This module supplies what is
 U-Net-specific: the budget and space from ``config``, how a configuration's settings
 become ``UNetParams``, and how one configuration is scored over feature 003's 4 fixed pairs
-of held-out animals: mean per-animal AUPRC on 0.1 s bins (research R2).
+of held-out animals: mean per-animal AUPRC on 0.1 s bins.
 """
 
 import dataclasses
@@ -29,12 +29,12 @@ SEED = 0
 
 
 def batch_size(segment_s: float) -> int:
-    """Segments per batch so each batch holds ``BATCH_SIGNAL_S`` of signal (research R3)."""
+    """Segments per batch so each batch holds ``BATCH_SIGNAL_S`` of signal."""
     return round(config.BATCH_SIGNAL_S / segment_s)
 
 
 def to_params(settings: dict | None) -> UNetParams:
-    """A configuration's ``UNetParams``: ``None`` is the untuned recipe (FR-006)."""
+    """A configuration's ``UNetParams``: ``None`` is the untuned recipe."""
     base = config.UNET_SEARCH_BASE
     if settings is None:
         return base

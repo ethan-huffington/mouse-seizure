@@ -1,13 +1,13 @@
-"""Read-only checks for stage 2 after it learned trace widths (007 research R6).
+"""Read-only checks for stage 2 after it learned trace widths.
 
-``catboost``: SC-003. Feature 004's CatBoost stage 2 still reproduces. For every candidate,
+``catboost``: Feature 004's CatBoost stage 2 still reproduces. For every candidate,
 13 sampled hysteresis groups (seed 0, plus the provisional group) are rescored at the
 candidate's resolved width and compared with the logged score table row for row. Then
 every fold choice, frozen setting, nested per-animal table, the selection, comparisons,
 2 × 2 table and rankings are recomputed from the logged score tables and the traces, and
 compared exactly with summary run ``config.CATBOOST_STAGE2_SUMMARY``.
 
-``nested SUMMARY_RUN``: SC-001. For each candidate run of the summary and each fold,
+``nested SUMMARY_RUN``: For each candidate run of the summary and each fold,
 setting the evaluation animal's event F1 to 1 for every setting in the logged score
 table leaves the fold's choice unchanged: no fold read its own animal's scores.
 
@@ -146,12 +146,12 @@ def check_catboost() -> int:
         problems.append("rule text differs")
 
     if problems:
-        print("SC-003 FAIL:")
+        print("FAIL:")
         for problem in problems:
             print(f"  {problem}")
         return 1
     print(
-        f"SC-003 PASS: {len(d.candidates)} candidates; sampled rescoring, fold choices, "
+        f"PASS: {len(d.candidates)} candidates; sampled rescoring, fold choices, "
         "frozen settings, nested results, selection, comparisons, 2 x 2 and rankings "
         "all identical"
     )
@@ -196,17 +196,17 @@ def check_nested(summary: str) -> int:
                     f"{key} {animal}: training animals {row['training_animals']}"
                 )
     if problems or n == 0:
-        print("SC-001 FAIL:", *problems, sep="\n  ")
+        print("FAIL:", *problems, sep="\n  ")
         return 1
-    print(f"SC-001 PASS: {n} folds; no fold's choice depends on its evaluation animal")
+    print(f"PASS: {n} folds; no fold's choice depends on its evaluation animal")
     return 0
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     sub = parser.add_subparsers(dest="command", required=True)
-    sub.add_parser("catboost", help="SC-003: CatBoost stage 2 reproduces")
-    nested = sub.add_parser("nested", help="SC-001: no fold used its evaluation animal")
+    sub.add_parser("catboost", help="CatBoost stage 2 reproduces")
+    nested = sub.add_parser("nested", help="no fold used its evaluation animal")
     nested.add_argument("summary")
     args = parser.parse_args(argv)
     if args.command == "catboost":

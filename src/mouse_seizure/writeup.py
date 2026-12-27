@@ -1,7 +1,7 @@
 """The final write-up pages (feature 009): generated blocks, figures and page checks.
 
 Every block that holds a computed number is built here from logged runs and written
-between ``<!-- block:NAME -->`` and ``<!-- /block:NAME -->`` markers (research R1). The
+between ``<!-- block:NAME -->`` and ``<!-- /block:NAME -->`` markers. The
 loaders only read; the one computation that is not a read re-forms events from logged
 traces for the two excerpt figures, with the project's own event formation.
 """
@@ -29,6 +29,8 @@ from mouse_seizure.scoring import METRIC_JOBS, false_alarm_events
 
 DOCS = config.ROOT / "docs"
 PAGES = ("index", "pipeline", "results", "metrics", "search-strategy")
+FIGURES = DOCS / "figures"
+"""Standalone SVG files for the README; tracked, unlike the pages."""
 NAV = (
     ("index", "Overview"),
     ("pipeline", "Pipeline"),
@@ -48,7 +50,7 @@ TEST_BLOCKS = (
     "seed-spread",
     "fig-test-excerpt",
 )
-"""Blocks with test-split numbers: burden must never appear in them (Principle VI)."""
+"""Blocks with test-split numbers: burden must never appear in them."""
 
 LABEL = {
     "event_sensitivity": "event sensitivity",
@@ -147,7 +149,7 @@ def pm(mean: float, sd: float, metric: str) -> str:
 
 
 def p_text(p: float, alpha: float = ALPHA) -> str:
-    """``p = 0.002``; p ≥ α adds an inside-the-noise tag (Principle VIII)."""
+    """``p = 0.002``; p ≥ α adds an inside-the-noise tag."""
     s = "p &lt; 0.001" if p < 0.001 else f"p = {p:.3f}"
     if p >= alpha:
         s += ' <span class="noise">inside the noise</span>'
@@ -174,7 +176,7 @@ def pipe_label(name: str) -> str:
     return out if seed == "seed0" else f"{out} · seed {seed.removeprefix('seed')}"
 
 
-# --- excerpt rules (research R3) -------------------------------------------------------
+# --- excerpt rules -------------------------------------------------------
 
 
 def lower_median_animal(values: dict[str, float]) -> str:
@@ -198,7 +200,7 @@ def _spans(duration_s: float):
 def split_excerpt_start(
     ref_events: np.ndarray, false_alarms: np.ndarray, duration_s: float
 ) -> float:
-    """First whole-minute span with an annotated event and a false alarm (FR-015)."""
+    """First whole-minute span with an annotated event and a false alarm."""
     for a, b in _spans(duration_s):
         if _overlaps(ref_events, a, b) and _overlaps(false_alarms, a, b):
             return a
@@ -212,7 +214,7 @@ def formation_excerpt_start(
     duration_s: float,
 ) -> float:
     """First whole-minute span with an annotated event where the provisional and frozen
-    settings give different numbers of events (FR-008)."""
+    settings give different numbers of events."""
     for a, b in _spans(duration_s):
         if _overlaps(ref_events, a, b) and n_provisional(a, b) != n_frozen(a, b):
             return a
@@ -230,7 +232,7 @@ def count_in(events: np.ndarray) -> Callable[[float, float], int]:
     return lambda a, b: int(np.sum((ev[:, 0] < b) & (ev[:, 1] > a)))
 
 
-# --- page checks (research R7, R8) -----------------------------------------------------
+# --- page checks -----------------------------------------------------
 
 
 def _visible_text(html: str) -> str:
@@ -264,7 +266,7 @@ def linked_repo_files(docs: Path, root: Path) -> set[Path]:
 
 
 def check_page(path: Path, root: Path) -> list[str]:
-    """Problems on one page; an empty list means it passes (FR-024)."""
+    """Problems on one page; an empty list means it passes."""
     html = path.read_text()
     problems = []
     if '<link rel="stylesheet" href="style.css">' not in html:
@@ -310,7 +312,7 @@ def check_page(path: Path, root: Path) -> list[str]:
 
 
 def cited_run_ids(html: str) -> set[str]:
-    """Full 32-hex run IDs and 8-hex prefixes in ``<code>`` (research R8)."""
+    """Full 32-hex run IDs and 8-hex prefixes in ``<code>``."""
     full = set(re.findall(r"(?<![0-9a-f])[0-9a-f]{32}(?![0-9a-f])", html))
     prefixes = set(re.findall(r"<code>([0-9a-f]{8})(?:…|&hellip;)?</code>", html))
     return full | prefixes
@@ -323,7 +325,7 @@ def resolve_run_id(text: str, runs: list[str]) -> str:
     return hits[0]
 
 
-# --- sources (research R2) -------------------------------------------------------------
+# --- sources -------------------------------------------------------------
 
 
 @dataclass
@@ -354,7 +356,7 @@ def _table(run_id: str, name: str) -> pl.DataFrame:
 
 
 def load_sources() -> Sources:
-    """Every logged result the blocks need. Raises naming any missing run (FR-017)."""
+    """Every logged result the blocks need. Raises naming any missing run."""
     import json
 
     from mlflow.tracking import MlflowClient
@@ -1020,7 +1022,7 @@ def block_context(src: Sources) -> str:
             [
                 "rehearsal (feature 008)",
                 fmt(reh, 1),
-                "measured; 008 research R8 (not an MLflow run)",
+                "measured in the rehearsal log (not an MLflow run)",
             ]
         ),
         _tr(
@@ -1518,7 +1520,7 @@ def _grid_span(grid: np.ndarray, a: float) -> np.ndarray:
 
 
 def split_excerpt(src: Sources) -> Excerpt:
-    """Figure (d) data, chosen by research R3's rule."""
+    """Figure (d) data, chosen by the fixed excerpt rule."""
     animal = lower_median_animal(per_animal(src, C26, "false_alarms_per_hour"))
     rec = _recording("test", animal)
     panels = {}
@@ -1575,7 +1577,7 @@ def split_excerpt(src: Sources) -> Excerpt:
 
 
 def formation_excerpt(src: Sources) -> Excerpt:
-    """Figure (e) data: c27's out-of-fold trace of the rehearsal fold, research R3."""
+    """Figure (e) data: c27's out-of-fold trace of the rehearsal fold, chosen by the fixed excerpt rule."""
     from mlflow.tracking import MlflowClient
 
     record = src.recipes["unet-c27"]
@@ -1648,12 +1650,16 @@ def formation_excerpt(src: Sources) -> Excerpt:
 # --- figure blocks ---------------------------------------------------------------------------
 
 
-def block_fig_per_animal(src: Sources) -> str:
+def _per_animal_figure(src: Sources) -> Svg:
     ms = ("event_sensitivity", "false_alarms_per_hour")
     u = {m: per_animal(src, C27, m) for m in ms}
     c = {m: per_animal(src, C26, m) for m in ms}
+    return svg_per_animal(u, c)
+
+
+def block_fig_per_animal(src: Sources) -> str:
     return figure(
-        svg_per_animal(u, c),
+        _per_animal_figure(src),
         f"Each line is one test animal, from its CatBoost c26 value to its U-Net c27 value "
         f"(frozen pipelines, seed 0); the short bars are the means. Paired signed-rank test "
         f"across the 10 test animals: event sensitivity "
@@ -1773,6 +1779,36 @@ def block_fig_event_formation(src: Sources, ex: Excerpt) -> str:
 
 
 # --- assembly --------------------------------------------------------------------------------
+
+
+# --- standalone figures (README) -------------------------------------------------------
+
+LIGHT = {
+    "--bg": "#fbfcfd",
+    "--ink": "#0f151c",
+    "--ink-2": "#495868",
+    "--ink-3": "#78889a",
+    "--signal": "#2a78d6",
+    "--ember": "#c25219",
+}
+"""The light theme of ``docs/style.css``, inlined: an SVG shown as an image cannot read it."""
+
+
+def standalone(svg: Svg) -> str:
+    """A self-contained SVG file: literal colours on an opaque card, readable on any theme."""
+    body = "\n".join(f"    {p}" for p in svg.parts)
+    body = re.sub(r"var\((--[a-z0-9-]+)\)", lambda m: LIGHT[m.group(1)], body)
+    return (
+        f'<svg xmlns="http://www.w3.org/2000/svg" width="{svg.width}" height="{svg.height}" '
+        f'viewBox="0 0 {svg.width} {svg.height}" role="img" aria-label="{esc(svg.label)}">\n'
+        f'  <rect width="{svg.width}" height="{svg.height}" rx="8" fill="{LIGHT["--bg"]}"></rect>\n'
+        f'  <g color="{LIGHT["--ink-2"]}">\n{body}\n  </g>\n</svg>\n'
+    )
+
+
+def build_figures(src: Sources) -> dict[str, str]:
+    """Every standalone figure file, by name under ``FIGURES``."""
+    return {"test-per-animal.svg": standalone(_per_animal_figure(src))}
 
 
 def build_blocks(src: Sources) -> dict[str, dict[str, str]]:

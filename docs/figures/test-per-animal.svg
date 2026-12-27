@@ -1,0 +1,99 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="330" viewBox="0 0 720 330" role="img" aria-label="Per test animal: event sensitivity and false alarms per hour, CatBoost c26 against U-Net c27, one line per animal.">
+  <rect width="720" height="330" rx="8" fill="#fbfcfd"></rect>
+  <g color="#495868">
+    <text x="20.0" y="22.0" font-family="Archivo, sans-serif" font-size="13" fill="#0f151c" font-weight="600">Event sensitivity</text>
+    <line x1="60.0" y1="290.0" x2="320.0" y2="290.0" stroke="currentColor" stroke-width="1" opacity="0.15"></line>
+    <text x="54.0" y="293.5" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="10" fill="currentColor">0.6</text>
+    <line x1="60.0" y1="230.0" x2="320.0" y2="230.0" stroke="currentColor" stroke-width="1" opacity="0.15"></line>
+    <text x="54.0" y="233.5" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="10" fill="currentColor">0.7</text>
+    <line x1="60.0" y1="170.0" x2="320.0" y2="170.0" stroke="currentColor" stroke-width="1" opacity="0.15"></line>
+    <text x="54.0" y="173.5" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="10" fill="currentColor">0.8</text>
+    <line x1="60.0" y1="110.0" x2="320.0" y2="110.0" stroke="currentColor" stroke-width="1" opacity="0.15"></line>
+    <text x="54.0" y="113.5" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="10" fill="currentColor">0.9</text>
+    <line x1="60.0" y1="50.0" x2="320.0" y2="50.0" stroke="currentColor" stroke-width="1" opacity="0.15"></line>
+    <text x="54.0" y="53.5" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="10" fill="currentColor">1.0</text>
+    <text x="110.0" y="312.0" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="10" fill="#c25219">CatBoost c26</text>
+    <text x="270.0" y="312.0" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="10" fill="#2a78d6">U-Net c27</text>
+    <line x1="110.0" y1="88.5" x2="270.0" y2="93.0" stroke="currentColor" stroke-width="1" opacity="0.35"></line>
+    <circle cx="110.0" cy="88.5" r="3.6" fill="#c25219"></circle>
+    <circle cx="270.0" cy="93.0" r="3.6" fill="#2a78d6"></circle>
+    <line x1="110.0" y1="237.9" x2="270.0" y2="74.2" stroke="currentColor" stroke-width="1" opacity="0.35"></line>
+    <circle cx="110.0" cy="237.9" r="3.6" fill="#c25219"></circle>
+    <circle cx="270.0" cy="74.2" r="3.6" fill="#2a78d6"></circle>
+    <line x1="110.0" y1="118.6" x2="270.0" y2="103.6" stroke="currentColor" stroke-width="1" opacity="0.35"></line>
+    <circle cx="110.0" cy="118.6" r="3.6" fill="#c25219"></circle>
+    <circle cx="270.0" cy="103.6" r="3.6" fill="#2a78d6"></circle>
+    <line x1="110.0" y1="68.2" x2="270.0" y2="68.2" stroke="currentColor" stroke-width="1" opacity="0.35"></line>
+    <circle cx="110.0" cy="68.2" r="3.6" fill="#c25219"></circle>
+    <circle cx="270.0" cy="68.2" r="3.6" fill="#2a78d6"></circle>
+    <line x1="110.0" y1="104.5" x2="270.0" y2="74.2" stroke="currentColor" stroke-width="1" opacity="0.35"></line>
+    <circle cx="110.0" cy="104.5" r="3.6" fill="#c25219"></circle>
+    <circle cx="270.0" cy="74.2" r="3.6" fill="#2a78d6"></circle>
+    <line x1="110.0" y1="56.1" x2="270.0" y2="50.0" stroke="currentColor" stroke-width="1" opacity="0.35"></line>
+    <circle cx="110.0" cy="56.1" r="3.6" fill="#c25219"></circle>
+    <circle cx="270.0" cy="50.0" r="3.6" fill="#2a78d6"></circle>
+    <line x1="110.0" y1="110.6" x2="270.0" y2="80.3" stroke="currentColor" stroke-width="1" opacity="0.35"></line>
+    <circle cx="110.0" cy="110.6" r="3.6" fill="#c25219"></circle>
+    <circle cx="270.0" cy="80.3" r="3.6" fill="#2a78d6"></circle>
+    <line x1="110.0" y1="68.2" x2="270.0" y2="68.2" stroke="currentColor" stroke-width="1" opacity="0.35"></line>
+    <circle cx="110.0" cy="68.2" r="3.6" fill="#c25219"></circle>
+    <circle cx="270.0" cy="68.2" r="3.6" fill="#2a78d6"></circle>
+    <line x1="110.0" y1="110.6" x2="270.0" y2="62.1" stroke="currentColor" stroke-width="1" opacity="0.35"></line>
+    <circle cx="110.0" cy="110.6" r="3.6" fill="#c25219"></circle>
+    <circle cx="270.0" cy="62.1" r="3.6" fill="#2a78d6"></circle>
+    <line x1="110.0" y1="98.5" x2="270.0" y2="80.3" stroke="currentColor" stroke-width="1" opacity="0.35"></line>
+    <circle cx="110.0" cy="98.5" r="3.6" fill="#c25219"></circle>
+    <circle cx="270.0" cy="80.3" r="3.6" fill="#2a78d6"></circle>
+    <line x1="94.0" y1="106.2" x2="126.0" y2="106.2" stroke="#c25219" stroke-width="2.5"></line>
+    <text x="90.0" y="109.7" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="10" fill="#c25219">0.906</text>
+    <line x1="254.0" y1="75.4" x2="286.0" y2="75.4" stroke="#2a78d6" stroke-width="2.5"></line>
+    <text x="290.0" y="78.9" font-family="IBM Plex Mono, monospace" font-size="10" fill="#2a78d6">0.958</text>
+    <text x="370.0" y="22.0" font-family="Archivo, sans-serif" font-size="13" fill="#0f151c" font-weight="600">False alarms per hour</text>
+    <line x1="410.0" y1="290.0" x2="670.0" y2="290.0" stroke="currentColor" stroke-width="1" opacity="0.15"></line>
+    <text x="404.0" y="293.5" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="10" fill="currentColor">0</text>
+    <line x1="410.0" y1="236.7" x2="670.0" y2="236.7" stroke="currentColor" stroke-width="1" opacity="0.15"></line>
+    <text x="404.0" y="240.2" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="10" fill="currentColor">10</text>
+    <line x1="410.0" y1="183.3" x2="670.0" y2="183.3" stroke="currentColor" stroke-width="1" opacity="0.15"></line>
+    <text x="404.0" y="186.8" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="10" fill="currentColor">20</text>
+    <line x1="410.0" y1="130.0" x2="670.0" y2="130.0" stroke="currentColor" stroke-width="1" opacity="0.15"></line>
+    <text x="404.0" y="133.5" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="10" fill="currentColor">30</text>
+    <line x1="410.0" y1="76.7" x2="670.0" y2="76.7" stroke="currentColor" stroke-width="1" opacity="0.15"></line>
+    <text x="404.0" y="80.2" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="10" fill="currentColor">40</text>
+    <text x="460.0" y="312.0" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="10" fill="#c25219">CatBoost c26</text>
+    <text x="620.0" y="312.0" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="10" fill="#2a78d6">U-Net c27</text>
+    <line x1="460.0" y1="132.8" x2="620.0" y2="256.9" stroke="currentColor" stroke-width="1" opacity="0.35"></line>
+    <circle cx="460.0" cy="132.8" r="3.6" fill="#c25219"></circle>
+    <circle cx="620.0" cy="256.9" r="3.6" fill="#2a78d6"></circle>
+    <line x1="460.0" y1="133.3" x2="620.0" y2="265.5" stroke="currentColor" stroke-width="1" opacity="0.35"></line>
+    <circle cx="460.0" cy="133.3" r="3.6" fill="#c25219"></circle>
+    <circle cx="620.0" cy="265.5" r="3.6" fill="#2a78d6"></circle>
+    <line x1="460.0" y1="269.8" x2="620.0" y2="270.2" stroke="currentColor" stroke-width="1" opacity="0.35"></line>
+    <circle cx="460.0" cy="269.8" r="3.6" fill="#c25219"></circle>
+    <circle cx="620.0" cy="270.2" r="3.6" fill="#2a78d6"></circle>
+    <line x1="460.0" y1="114.3" x2="620.0" y2="274.4" stroke="currentColor" stroke-width="1" opacity="0.35"></line>
+    <circle cx="460.0" cy="114.3" r="3.6" fill="#c25219"></circle>
+    <circle cx="620.0" cy="274.4" r="3.6" fill="#2a78d6"></circle>
+    <line x1="460.0" y1="143.7" x2="620.0" y2="253.0" stroke="currentColor" stroke-width="1" opacity="0.35"></line>
+    <circle cx="460.0" cy="143.7" r="3.6" fill="#c25219"></circle>
+    <circle cx="620.0" cy="253.0" r="3.6" fill="#2a78d6"></circle>
+    <line x1="460.0" y1="183.8" x2="620.0" y2="267.7" stroke="currentColor" stroke-width="1" opacity="0.35"></line>
+    <circle cx="460.0" cy="183.8" r="3.6" fill="#c25219"></circle>
+    <circle cx="620.0" cy="267.7" r="3.6" fill="#2a78d6"></circle>
+    <line x1="460.0" y1="206.6" x2="620.0" y2="280.9" stroke="currentColor" stroke-width="1" opacity="0.35"></line>
+    <circle cx="460.0" cy="206.6" r="3.6" fill="#c25219"></circle>
+    <circle cx="620.0" cy="280.9" r="3.6" fill="#2a78d6"></circle>
+    <line x1="460.0" y1="185.3" x2="620.0" y2="266.2" stroke="currentColor" stroke-width="1" opacity="0.35"></line>
+    <circle cx="460.0" cy="185.3" r="3.6" fill="#c25219"></circle>
+    <circle cx="620.0" cy="266.2" r="3.6" fill="#2a78d6"></circle>
+    <line x1="460.0" y1="175.6" x2="620.0" y2="266.5" stroke="currentColor" stroke-width="1" opacity="0.35"></line>
+    <circle cx="460.0" cy="175.6" r="3.6" fill="#c25219"></circle>
+    <circle cx="620.0" cy="266.5" r="3.6" fill="#2a78d6"></circle>
+    <line x1="460.0" y1="77.9" x2="620.0" y2="266.0" stroke="currentColor" stroke-width="1" opacity="0.35"></line>
+    <circle cx="460.0" cy="77.9" r="3.6" fill="#c25219"></circle>
+    <circle cx="620.0" cy="266.0" r="3.6" fill="#2a78d6"></circle>
+    <line x1="444.0" y1="162.3" x2="476.0" y2="162.3" stroke="#c25219" stroke-width="2.5"></line>
+    <text x="440.0" y="165.8" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="10" fill="#c25219">23.9</text>
+    <line x1="604.0" y1="266.7" x2="636.0" y2="266.7" stroke="#2a78d6" stroke-width="2.5"></line>
+    <text x="640.0" y="270.2" font-family="IBM Plex Mono, monospace" font-size="10" fill="#2a78d6">4.4</text>
+  </g>
+</svg>

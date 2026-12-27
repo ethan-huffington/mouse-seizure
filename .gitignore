@@ -45,3 +45,14 @@ mouse seizure detection project.pdf
 
 # macOS
 .DS_Store
+
+# Spec Kit workflow files and agent instructions — kept locally, not published
+.specify/
+specs/
+.claude/skills/speckit-*/
+CLAUDE.md
+
+# Write-up pages — kept locally for reference; the README carries the summary.
+# docs/glossary.md and docs/figures/ stay tracked.
+docs/*.html
+docs/style.css

@@ -1,4 +1,4 @@
-"""The test-split evaluation of the frozen pipelines (008; constitution Principle II).
+"""The test-split evaluation of the frozen pipelines (008).
 
 Every function takes the recordings it works on as an argument. Only
 ``experiments/final_evaluation.py run`` passes test-split recordings, and only after
@@ -38,7 +38,7 @@ PREREGISTRATION = config.ROOT / "specs" / FEATURE / "preregistration.json"
 SETTING_FIELDS = ("onset", "continuation", "smooth_s", "merge_gap_s", "min_duration_s")
 BURDEN_COLUMNS = ("burden_error_eph", "abs_burden_error_eph")
 """Never reported on the test split: 8 of 10 files are cropped at 100 seizures
-(Principle VI)."""
+."""
 METRICS = (
     "event_sensitivity",
     "false_alarms_per_hour",
@@ -50,7 +50,7 @@ METRICS = (
     "cohen_kappa",
     "auprc",
 )
-"""Reported per test animal (research R5). Headlines: the first two."""
+"""Reported per test animal. Headlines: the first two."""
 AUPRC_TOL = 1e-6
 """Logged development AUPRC came from float64 probabilities; traces are stored float32
 (feature 005's tolerance)."""
@@ -66,7 +66,7 @@ FINAL_SEED_RULE = (
 
 @dataclass(frozen=True)
 class FinalFold:
-    """Fit on every training animal; hold out none (research R1)."""
+    """Fit on every training animal; hold out none."""
 
     training_animals: tuple[str, ...]
     held_out: tuple[str, ...] = ()
@@ -81,7 +81,7 @@ def pipeline_name(recipe: str, kind: str, seed: int) -> str:
 
 
 def pipeline_specs(recipes=config.FINAL_RECIPES) -> list[dict]:
-    """The pipeline evaluations of data-model "Pipeline", in a fixed order."""
+    """The pipeline evaluations, in a fixed order."""
     out = []
     for r in recipes:
         role = "primary" if r.tuned else "untuned"
@@ -116,7 +116,7 @@ def _untuned(family: str, recipes=config.FINAL_RECIPES) -> str:
 
 
 def comparison_specs(recipes=config.FINAL_RECIPES) -> list[dict]:
-    """Research R6. All reporting only."""
+    """All reporting only."""
     cb, un = _primary("catboost", recipes), _primary("unet", recipes)
     no_auprc = [m for m in METRICS if m != "auprc"]
     out = [
@@ -222,7 +222,7 @@ def _canonical(obj: object) -> object:
 
 
 def definition(manifest: dict, client: MlflowClient | None = None) -> dict:
-    """Every frozen choice that decides the test results (data-model "Definition").
+    """Every frozen choice that decides the test results.
 
     Reads logged development runs and the manifest; reads no test-split recording.
     """
@@ -314,7 +314,7 @@ def check_preregistration(
     path: Path, live: dict, git: Callable[..., subprocess.CompletedProcess] = _git
 ) -> list[str]:
     """Problems that forbid the run; empty when the file is committed, unchanged since
-    the commit, its hash verifies and it equals the live definition (research R2)."""
+    the commit, its hash verifies and it equals the live definition."""
     if not path.is_file():
         return [f"{path.name} does not exist: run `final_evaluation.py preregister`"]
     rel = str(path.relative_to(config.ROOT))
@@ -478,7 +478,7 @@ def score(
 
 
 def test_metrics(per_animal: pl.DataFrame) -> pl.DataFrame:
-    """The per-animal table without burden (research R5)."""
+    """The per-animal table without burden."""
     return per_animal.drop([c for c in BURDEN_COLUMNS if c in per_animal.columns])
 
 
@@ -495,7 +495,7 @@ def compare(
     alpha: float = config.FINAL_ALPHA,
 ) -> pl.DataFrame:
     """Paired signed-rank rows; animals with an undefined value on either side are
-    dropped and named. Reporting only (FR-014)."""
+    dropped and named. Reporting only."""
     rows = []
     for metric in metrics:
         va = dict(zip(a["evaluation_animal"], a[metric], strict=True))
@@ -534,7 +534,7 @@ def compare(
 
 def seed_spread(by_seed: dict[int, pl.DataFrame], metrics=METRICS) -> pl.DataFrame:
     """Per animal and metric: each seed's value, range and SD; animal ``all`` holds the
-    seed means and their SD (research R7)."""
+    seed means and their SD."""
     seeds = sorted(by_seed)
     rows = []
     animals = by_seed[seeds[0]]["evaluation_animal"].to_list()
@@ -740,7 +740,7 @@ def _row_mismatches(got: pl.DataFrame, logged: pl.DataFrame) -> list[str]:
 def rehearse(
     recipe: dict, recordings: list, fold_name: str = config.FINAL_REHEARSAL_FOLD
 ) -> dict:
-    """The test path on one training fold; must reproduce development (research R4)."""
+    """The test path on one training fold; must reproduce development."""
     if any(r.split != "train" for r in recordings):
         raise ValueError("the rehearsal reads training recordings only")
     usable = [r for r in recordings if not r.excluded]

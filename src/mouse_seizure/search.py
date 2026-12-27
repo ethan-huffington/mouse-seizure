@@ -1,4 +1,4 @@
-"""Stage-1 searches: CatBoost (003 spec US1; research R1-R8) and the U-Net (006).
+"""Stage-1 searches: CatBoost and the U-Net (006).
 
 Each configuration is a set of model settings, scored by the mean of the 8 training
 animals' out-of-fold AUPRCs over 4 folds that hold out fixed pairs of animals. Optuna
@@ -9,7 +9,7 @@ folds). This module adds what Optuna lacks:
 - a fingerprint that stops one search from mixing code or settings versions
 
 What is model-specific (budget, space, driver script, how settings reach the model) is a
-``SearchDefinition`` (006 research R1). Every function takes ``definition``; omitted, it
+``SearchDefinition``. Every function takes ``definition``; omitted, it
 is CatBoost's, rebuilt from ``config`` at call time.
 
 Optuna calls a configuration a *trial*. In this project the word means nothing else.
@@ -44,7 +44,7 @@ DEFAULT_SETTINGS = {
     "auto_class_weights": "None",
 }
 """CatBoost 1.2.10's CPU defaults for the searched settings, as feature 002 used them.
-The learning rate is chosen by CatBoost and read back per fold (research R5)."""
+The learning rate is chosen by CatBoost and read back per fold."""
 
 Report = Callable[..., bool]
 """``report(fold_index, auprc_so_far, fold_seconds, learning_rate, extra=None) -> prune?``
@@ -60,7 +60,7 @@ EvaluateFn = Callable[[object, Report], dict[str, float]]
 
 @dataclass(frozen=True)
 class SearchDefinition:
-    """What one stage-1 search needs beyond the generic machinery (006 data-model)."""
+    """What one stage-1 search needs beyond the generic machinery."""
 
     budget: config.Stage1Params
     space: tuple[config.SearchDim, ...]
@@ -152,7 +152,7 @@ def _code_hash(definition: SearchDefinition | None = None) -> str:
 def fingerprint(
     manifest: dict, definition: SearchDefinition | None = None
 ) -> tuple[str, dict]:
-    """Hash of everything that decides the search's results, and the items hashed (R7).
+    """Hash of everything that decides the search's results, and the items hashed.
 
     "Code" is the content of the code that decides results, not the git commit, so a
     commit that only touches docs does not block resuming.
@@ -175,8 +175,8 @@ def _storage_url(b: config.Stage1Params) -> str:
 
 def _sampler(b: config.Stage1Params, n_trials: int = 0) -> optuna.samplers.BaseSampler:
     """TPE seeded by the search's seed plus the configurations already in the study, so a
-    resumed chunk continues deterministically instead of replaying earlier random draws
-    (006 research R8)."""
+     resumed chunk continues deterministically instead of replaying earlier random draws
+    ."""
     return optuna.samplers.TPESampler(seed=b.sampler_seed + n_trials)
 
 
@@ -259,7 +259,7 @@ def open_search(
 def _mark_interrupted(study: optuna.Study) -> list[int]:
     """Configurations still RUNNING belong to a dead process: mark them interrupted.
 
-    Safe because only one process ever runs the search (research R7). Optuna has no
+    Safe because only one process ever runs the search. Optuna has no
     public call for this, so the study's storage is used directly.
     """
     marked = []
@@ -327,7 +327,7 @@ class Budget:
 
 
 def budget(study: optuna.Study, definition: SearchDefinition | None = None) -> Budget:
-    """What the search has used, from the study alone (data-model Configuration rules)."""
+    """What the search has used, from the study alone."""
     cap = _d(definition).budget
     trials = study.get_trials(deepcopy=False)
     counts = {s: 0 for s in ("complete", "pruned", "failed", "interrupted")}
@@ -357,7 +357,7 @@ def budget(study: optuna.Study, definition: SearchDefinition | None = None) -> B
 def finals_ready(
     study: optuna.Study, definition: SearchDefinition | None = None
 ) -> tuple[bool, str]:
-    """True once no configuration may start and at least one completed (research R10)."""
+    """True once no configuration may start and at least one completed."""
     cap = _d(definition).budget
     b = budget(study, definition)
     if b.may_start:
@@ -382,10 +382,10 @@ def evaluate(
 ) -> dict[str, float]:
     """Per-animal out-of-fold AUPRC for one configuration over the grouped folds.
 
-    Each fold screens and fits on its 6 training animals only, then scores each held-out
-    animal on its own concatenated windows, as feature 001's ``animal_metrics`` does
-    (research R3). After each fold ``report`` is called; if it returns true, the
-    configuration is pruned.
+     Each fold screens and fits on its 6 training animals only, then scores each held-out
+     animal on its own concatenated windows, as feature 001's ``animal_metrics`` does
+    . After each fold ``report`` is called; if it returns true, the
+     configuration is pruned.
     """
     fit_fold = catboost_model.make_fit_fold(params)
     auprc: dict[str, float] = {}
@@ -521,7 +521,7 @@ def settings_used(t: FrozenTrial, definition: SearchDefinition | None = None) ->
 
 
 def _catboost_defaults_used(t: FrozenTrial) -> dict:
-    """CatBoost's defaults, with the learning rate it resolved per fold (research R5)."""
+    """CatBoost's defaults, with the learning rate it resolved per fold."""
     rates = t.user_attrs.get("learning_rate_resolved", [])
     overrides = {k: v for k, v in config.CATBOOST.items() if k in DEFAULT_SETTINGS}
     return {
@@ -546,7 +546,7 @@ def _column_type(dim: config.SearchDim) -> pl.DataType:
 def configurations_table(
     study: optuna.Study, definition: SearchDefinition | None = None
 ) -> pl.DataFrame:
-    """One row per configuration (data-model "Configurations table")."""
+    """One row per configuration."""
     d = _d(definition)
     names = (*d.setting_names, *d.extra_columns)
     animals = sorted(a for pair in study.user_attrs.get("folds", []) for a in pair)

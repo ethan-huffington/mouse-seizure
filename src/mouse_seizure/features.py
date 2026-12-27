@@ -1,4 +1,4 @@
-"""Candidate features for the feature model (002 research R1).
+"""Candidate features for the feature model.
 
 29 features in five families, chosen from v1's measured ablations:
 - morphology and rhythmicity are expanded, because they were v1's strong groups;
@@ -8,7 +8,7 @@ Artifact indicators are excluded: v1 measured them as dead weight.
 
 Each feature is computed per 2 s window of the z-scored signal, vectorised over chunks of
 a zero-copy ``sliding_window_view``. Every value is finite: undefined cases (flat windows,
-zero denominators) take documented fallbacks, so no window is ever lost (Principle VI).
+zero denominators) take documented fallbacks, so no window is ever lost.
 """
 
 import hashlib

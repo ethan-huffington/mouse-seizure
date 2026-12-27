@@ -1,9 +1,9 @@
-"""Feature 005's checks on logged runs (quickstart steps 2, 5 and 6).
+"""Feature 005's checks on logged runs.
 
-    uv run python experiments/check_unet.py catboost [RUN]   # SC-006, default run b2ed33ac
-    uv run python experiments/check_unet.py leakage RUN      # SC-002
-    uv run python experiments/check_unet.py traces RUN       # SC-005
-    uv run python experiments/check_unet.py search           # 006 SC-006: every configuration
+    uv run python experiments/check_unet.py catboost [RUN]   # re-score check, default run b2ed33ac
+    uv run python experiments/check_unet.py leakage RUN      # no fold drew from its evaluation animal
+    uv run python experiments/check_unet.py traces RUN       # 40 traces reload by parent ID
+    uv run python experiments/check_unet.py search           # every configuration
     uv run python experiments/check_unet.py reproduce RUN ANIMAL  # retrain one fold, compare
 
 Each prints PASS or FAIL per check and exits 1 if any check fails.
@@ -59,7 +59,7 @@ def _same(name: str, a: float, b: float) -> bool:
 
 
 def check_catboost(run_id: str) -> bool:
-    """SC-006: the run's traces re-scored with today's event formation match its log."""
+    """the run's traces re-scored with today's event formation match its log."""
     recordings = prepare.load_recordings("train", prepare.prepare_all())
     by_id = {r.recording_id: r for r in recordings if not r.excluded}
     traces = tracking.load_traces(run_id)
@@ -101,14 +101,14 @@ def check_catboost(run_id: str) -> bool:
                 f"metrics {'identical' if not diffs else 'DIFFER: ' + ', '.join(diffs)}"
             )
     print(
-        f"SC-006 {'PASS' if ok else 'FAIL'}: run {run_id[:8]} re-scored "
+        f"{'PASS' if ok else 'FAIL'}: run {run_id[:8]} re-scored "
         f"(events and event metrics exact; AUPRC within {AUPRC_TOL:g}, float32 traces)"
     )
     return ok
 
 
 def check_leakage(run_id: str) -> bool:
-    """SC-002: no fold's sampler could draw from its evaluation animal or the test split."""
+    """no fold's sampler could draw from its evaluation animal or the test split."""
     manifest = prepare.prepare_all()
     animal_of = {
         r.recording_id: r.animal_id
@@ -130,12 +130,12 @@ def check_leakage(run_id: str) -> bool:
             f"{'  <-- LEAK' if bad else ''}"
         )
     ok &= len(children) == 8
-    print(f"SC-002 {'PASS' if ok else 'FAIL'}: {len(children)} folds checked")
+    print(f"{'PASS' if ok else 'FAIL'}: {len(children)} folds checked")
     return ok
 
 
 def check_traces(run_id: str) -> bool:
-    """SC-005: 40 traces reload by parent ID, cover every recording, carry their width."""
+    """40 traces reload by parent ID, cover every recording, carry their width."""
     recordings = prepare.load_recordings("train", prepare.prepare_all())
     width = MlflowClient().get_run(run_id).data.params.get("trace_window_s")
     traces = tracking.load_traces(run_id)
@@ -147,7 +147,7 @@ def check_traces(run_id: str) -> bool:
     ]
     ok = width == str(config.TRACE_BIN_S) and len(counts) == 40 and not bad
     print(
-        f"SC-005 {'PASS' if ok else 'FAIL'}: {len(counts)} recordings, "
+        f"{'PASS' if ok else 'FAIL'}: {len(counts)} recordings, "
         f"{traces.height:,} rows, trace_window_s = {width}"
         + (f", wrong row counts: {', '.join(bad)}" if bad else "")
     )
@@ -155,7 +155,7 @@ def check_traces(run_id: str) -> bool:
 
 
 def check_search() -> bool:
-    """006 SC-006: no configuration's fold trained on its held-out animals or the test split."""
+    """no configuration's fold trained on its held-out animals or the test split."""
     from mouse_seizure import loao, search, unet_search
 
     d = unet_search.definition()
@@ -180,9 +180,7 @@ def check_search() -> bool:
             checked += 1
             if bad:
                 print(f"  configuration {t.number}, fold {fold.name}: LEAK {owners}")
-    print(
-        f"006 SC-006 {'PASS' if ok else 'FAIL'}: {checked} configuration folds checked"
-    )
+    print(f"{'PASS' if ok else 'FAIL'}: {checked} configuration folds checked")
     return ok
 
 
@@ -233,7 +231,7 @@ def check_reproduce(run_id: str, animal: str) -> bool:
         same = np.array_equal(p, old["probability"].to_numpy())
         ok &= same
         print(f"  {rec.recording_id}: {'identical' if same else 'DIFFERS'}")
-    print(f"SC-005 {'PASS' if ok else 'FAIL'}: {animal} of run {run_id[:8]} retrained")
+    print(f"{'PASS' if ok else 'FAIL'}: {animal} of run {run_id[:8]} retrained")
     return ok
 
 

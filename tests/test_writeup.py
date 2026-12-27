@@ -11,6 +11,10 @@ from mouse_seizure import config, writeup
 from mouse_seizure.scoring import false_alarm_events, score_recording
 
 DOCS = config.ROOT / "docs"
+needs_pages = pytest.mark.skipif(
+    not all((DOCS / f"{n}.html").exists() for n in writeup.PAGES),
+    reason="the write-up pages are kept locally, not in the repository",
+)
 
 
 # --- markers -------------------------------------------------------------------------
@@ -135,9 +139,23 @@ def test_cited_run_ids() -> None:
     }
 
 
+def test_standalone_svg_inlines_colours() -> None:
+    svg = writeup.Svg(100, 50, "a & b")
+    svg.text(10, 20, "U-Net", fill="var(--signal)")
+    svg.circle(5, 5, 2, "var(--ember)")
+    out = writeup.standalone(svg)
+    assert out.startswith(
+        '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="50"'
+    )
+    assert "var(" not in out
+    assert writeup.LIGHT["--signal"] in out and writeup.LIGHT["--ember"] in out
+    assert 'aria-label="a &amp; b"' in out
+
+
 # --- page checks ---------------------------------------------------------------------
 
 
+@needs_pages
 @pytest.mark.parametrize("name", writeup.PAGES)
 def test_real_pages_pass(name: str) -> None:
     assert writeup.check_page(DOCS / f"{name}.html", config.ROOT) == []
@@ -166,6 +184,7 @@ FAULTS = {
 }
 
 
+@needs_pages
 @pytest.mark.parametrize("fault", FAULTS)
 def test_planted_faults_fail(tmp_path: Path, fault: str) -> None:
     root = _copy_docs(tmp_path)
@@ -177,6 +196,7 @@ def test_planted_faults_fail(tmp_path: Path, fault: str) -> None:
     assert writeup.check_page(page, root) != []
 
 
+@needs_pages
 def test_test_split_blocks_hold_no_burden(tmp_path: Path) -> None:
     root = _copy_docs(tmp_path)
     page = root / "docs" / "results.html"

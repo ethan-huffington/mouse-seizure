@@ -1,4 +1,4 @@
-"""The CatBoost stage-2 search: post-processing chosen inside LOAO (004; contracts/cli.md).
+"""The CatBoost stage-2 search: post-processing chosen inside LOAO (004).
 
 Runs ``stage2_cli.main`` with feature 004's definition (``config.CANDIDATES``, experiment
 ``catboost-stage2``). Flags: ``--force`` recomputes even if a summary exists; ``--rescore``

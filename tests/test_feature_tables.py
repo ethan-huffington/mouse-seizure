@@ -1,4 +1,4 @@
-"""SC-001 against the real feature-table cache. Skips until compute_features.py has run."""
+"""Dataset totals against the real feature-table cache. Skips until compute_features.py has run."""
 
 import numpy as np
 import polars as pl

@@ -1,7 +1,7 @@
-"""One 8-fold LOAO run of the baseline, logged to MLflow (spec US2, US3; contracts/cli.md).
+"""One 8-fold LOAO run of the baseline, logged to MLflow.
 
 Uses training-split recordings only. A fold whose AUPRC does not beat prevalence is printed
-as a finding (SC-005); it does not fail the run.
+as a finding; it does not fail the run.
 """
 
 import sys
@@ -14,7 +14,7 @@ from mouse_seizure.windows import window_table
 
 
 def settings(manifest: dict) -> dict:
-    """Every setting that defines the run (contracts/run-record.md, parent params)."""
+    """Every setting that defines the run (parent params)."""
     totals = prepare.dataset_totals(manifest, "train")
     return {
         "target_fs": config.TARGET_FS,
@@ -50,11 +50,7 @@ def main() -> int:
 
     print("evaluation_animal  sensitivity  FA/h     AUPRC   prevalence")
     for row in result.per_animal.iter_rows(named=True):
-        flag = (
-            ""
-            if row["auprc_beats_prevalence"]
-            else "  <- AUPRC <= prevalence (SC-005 finding)"
-        )
+        flag = "" if row["auprc_beats_prevalence"] else "  <- AUPRC <= prevalence"
         print(
             f"{row['evaluation_animal']:<18} {row['event_sensitivity']:>11.3f}"
             f"  {row['false_alarms_per_hour']:>7.2f}  {row['auprc']:>6.3f}"

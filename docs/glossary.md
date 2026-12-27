@@ -1,6 +1,6 @@
 # Glossary
 
-The project's single vocabulary (constitution, Principle IX). Every document and every
+The project's single vocabulary. Every document and every
 docstring uses these terms with these meanings. The words *trial* and *epoch* are not used
 for data segments.
 
@@ -99,7 +99,7 @@ for data segments.
   it predicts the test split (feature 008).
 - **Pre-registration**: the committed, hashed file that lists every frozen choice of the
   test-split evaluation before it ran
-  (`specs/008-test-split-evaluation/preregistration.json`). The run refused to start if
+  (`preregistration.json`, committed in 716dc2b). The run refused to start if
   the live definitions differed from it.
 - **Rehearsal**: the test-split code path (refit, predict, score) run on one training fold
   instead of the test split. It had to reproduce the logged LOAO trace and metrics
@@ -120,7 +120,7 @@ for data segments.
   other configuration is compared with it.
 - **Grouped fold**: a search fold that holds out a fixed pair of animals and trains on the
   other 6. The 8 training animals make 4 grouped folds. They are coarser than LOAO folds
-  and are used only to rank configurations (Principle II).
+  and are used only to rank configurations.
 - **Search score**: the mean of the 8 training animals' AUPRCs, each animal scored once
   in the grouped fold that held it out.
 - **Pruning**: stopping a configuration after 2 of its 4 grouped folds when its running
@@ -143,11 +143,11 @@ for data segments.
   to predicted events. A *frozen pipeline* is one whose every choice was made on the 8
   training animals.
 - **Chosen pipeline**: the candidate and its frozen setting that go forward from stage 2,
-  picked by the rule fixed before the results (004 FR-013).
+  picked by the rule fixed before the results.
 - **Bridging**: joining two detections across a gap. A setting bridges the larger of its
   merge gap and half its smoothing width (a median filter of width w fills dips shorter
   than w/2).
-- **Bridge cap**: the longest gap a chosen setting may bridge, 2 s (004 FR-004b). Every
+- **Bridge cap**: the longest gap a chosen setting may bridge, 2 s. Every
   setting is scored, but only those within the cap may be chosen, because the scorer
   credits one detection spanning several annotated events with all of them.
 - **Bound** (of a chosen parameter): held at the largest value the bridge cap allows.

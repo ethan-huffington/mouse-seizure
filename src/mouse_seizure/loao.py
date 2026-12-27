@@ -1,6 +1,6 @@
 """Leave-one-animal-out cross-validation over the training animals.
 
-The loop is model-agnostic (002 research R6). Each fold, ``fit_fold`` receives only the
+The loop is model-agnostic. Each fold, ``fit_fold`` receives only the
 training animals' per-window tables and returns a ``FoldFit``. Every model therefore goes
 through the same event formation and scoring.
 
@@ -58,7 +58,7 @@ class FoldFit:
     metrics: dict[str, float] = field(default_factory=dict)
     """Per-fold metrics from fitting (not scoring), logged to the child run."""
     model: object = None
-    """The fitted model, so a refit can be saved (008 FR-021); not logged by LOAO."""
+    """The fitted model, so a refit can be saved; not logged by LOAO."""
 
 
 FitFold = Callable[[Fold, dict[str, list[pl.DataFrame]]], FoldFit]
@@ -157,7 +157,7 @@ def run(
 
     ``tables`` maps recording ID to its per-row table, in row order. It holds the window
     table for the baseline, the feature table for the feature model and the 0.1 s bin
-    table for the U-Net. ``window_s`` is the width of one row (005 research R1).
+    table for the U-Net. ``window_s`` is the width of one row.
     """
     _check_training_only(recordings)
     fold_list = folds([r.animal_id for r in recordings])

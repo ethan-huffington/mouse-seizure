@@ -1,9 +1,9 @@
 """Dense 1-D residual U-Net: one seizure probability per sample (feature 005).
 
-v1's recipe, written anew (005 FR-002, research R4). The model reads the prepared 400 Hz
+v1's recipe, written anew. The model reads the prepared 400 Hz
 signal (band-passed and z-scored per recording) and needs no windows or features. Its
 trace is the per-sample probability averaged into 0.1 s bins, one row per event-grid bin
-(research R2), so it enters the shared event formation with ``window_s = TRACE_BIN_S``.
+, so it enters the shared event formation with ``window_s = TRACE_BIN_S``.
 
 ``make_fit_fold`` plugs the model into ``loao.run`` like any other model: each fold it
 receives only the training animals' bin tables and looks up their recordings.
@@ -122,7 +122,7 @@ def dice_bce_loss(
 
 
 class SegmentSampler:
-    """Fixed-length segments from training recordings (research R4).
+    """Fixed-length segments from training recordings.
 
     Each segment is drawn with probability ``positive_fraction`` to contain an annotated
     event: a recording with events is chosen uniformly, then one of its events, and the
@@ -235,7 +235,7 @@ def train(
 def predict_samples(
     model: UNet1D, signal: np.ndarray, params: UNetParams, device: torch.device
 ) -> np.ndarray:
-    """Probability per sample of a whole recording, by overlapping pieces (research R3).
+    """Probability per sample of a whole recording, by overlapping pieces.
 
     Pieces of ``piece_n`` samples step by ``piece_n − 2 × margin_n``; only each piece's
     centre is kept. The recording is zero-padded by one margin at the start and to whole
@@ -270,7 +270,7 @@ def bin_mean(values: np.ndarray, bin_n: int) -> np.ndarray:
 
 
 def bin_table(rec) -> pl.DataFrame:
-    """One row per 0.1 s bin of a recording (data-model "Bin table").
+    """One row per 0.1 s bin of a recording.
 
     A bin's label is 1 when more than half of its samples are annotated.
     """
@@ -297,9 +297,9 @@ def fold_seed(seed: int, fold: Fold | GroupFold) -> int:
     """``seed × 1000`` + the first held-out animal's index among the fold's sorted animals.
 
     For a single-animal fold that is the evaluation animal (feature 005); group folds
-    (006 research R2) use their first held-out animal. A fold that holds out no animal
+    use their first held-out animal. A fold that holds out no animal
     (008's refit on all training animals) uses the number of animals, an index no
-    development fold has (008 research R1).
+    development fold has.
     """
     animals = sorted({*fold.held_out, *fold.training_animals})
     if not fold.held_out:
@@ -420,9 +420,7 @@ def print_folds(result: CVResult) -> None:
     for row in result.per_animal.iter_rows(named=True):
         animal = row["evaluation_animal"]
         fm = result.fold_metrics[animal]
-        flag = (
-            "" if row["auprc_beats_prevalence"] else "  <- AUPRC <= prevalence (SC-004)"
-        )
+        flag = "" if row["auprc_beats_prevalence"] else "  <- AUPRC <= prevalence"
         print(
             f"{animal:<18} {fm['train_seconds'] / 60:>9.1f}  {fm['final_loss']:>10.4f}"
             f"  {row['event_sensitivity']:.3f}  {row['false_alarms_per_hour']:>6.2f}"
@@ -439,7 +437,7 @@ def compare_per_animal(
 ) -> pl.DataFrame:
     """Paired Wilcoxon test per metric on two per-animal tables, matched by animal.
 
-    Columns: data-model "Comparison row" except ``comparison`` and the run IDs, which
+    Columns: one comparison row except ``comparison`` and the run IDs, which
     the caller adds.
     """
     rows = []

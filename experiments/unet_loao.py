@@ -1,4 +1,4 @@
-"""One seeded 8-fold LOAO run of the U-Net, logged to MLflow (005 US1, US3; contracts/cli.md).
+"""One seeded 8-fold LOAO run of the U-Net, logged to MLflow.
 
     caffeinate -s uv run python experiments/unet_loao.py [--seed N] [--force]
     uv run python experiments/unet_loao.py --seed 0 --folds train_M1 --compare-to RUN
@@ -6,7 +6,7 @@
 Uses training-split recordings only. A finished run with the same settings is reused
 unless ``--force``. ``--folds`` trains only the named folds (the others predict zeros),
 logs nothing, and with ``--compare-to`` checks the trained folds' traces against that
-run's (SC-003).
+run's.
 """
 
 import argparse
@@ -41,7 +41,7 @@ def compare_traces(result: loao.CVResult, animals: list[str], run_id: str) -> bo
         print(
             f"  {animal}: {'identical' if same else f'DIFFERS (max |Δp| {diff:.3g})'}"
         )
-    print(f"SC-003 {'PASS' if ok else 'FAIL'}: traces against run {run_id[:8]}")
+    print(f"{'PASS' if ok else 'FAIL'}: traces against run {run_id[:8]}")
     return ok
 
 

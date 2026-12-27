@@ -442,7 +442,7 @@ def test_load_candidate_refuses_incomplete_traces(synthetic, monkeypatch) -> Non
         stage2.load_candidate(cand, recs)
 
 
-# --- the paired test and the selection rule (US2) ------------------------------------
+# --- the paired test and the selection rule ------------------------------------
 
 
 def _per_animal(f1: np.ndarray, sens: np.ndarray | None = None) -> pl.DataFrame:
@@ -536,7 +536,7 @@ def test_untuned_can_win_and_frozen_setting_is_set() -> None:
     assert sel["chosen_means"]["event_f1"] == pytest.approx((BASE + UP).mean())
 
 
-# --- outcome, comparisons and the 2 x 2 table (US3) ---------------------------------
+# --- outcome, comparisons and the 2 x 2 table ---------------------------------
 
 
 def test_top3_outcome_orders_agree() -> None:
@@ -724,7 +724,7 @@ def test_definitions_and_rule_text() -> None:
     assert "Configuration 27 (c27)" in text and "configuration 27" in text
     assert unet.contrasts == () and unet.cross_model == config.CATBOOST_STAGE2_SUMMARY
     assert {c.model for c in unet.candidates} == {"unet"}
-    # same grid and cap, so same hashes (FR-004, FR-005)
+    # same grid and cap, so same hashes
     assert stage2.grid_hash(stage2.grid_definition(unet.params)) == stage2.grid_hash()
     assert (
         stage2.selection_hash(stage2.grid_definition(unet.params), unet.params)

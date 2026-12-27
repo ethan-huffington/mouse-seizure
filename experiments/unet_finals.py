@@ -1,12 +1,12 @@
-"""Full 8-fold LOAO runs for the U-Net search's top 3 configurations (006 US2; contracts/cli.md).
+"""Full 8-fold LOAO runs for the U-Net search's top 3 configurations.
 
     caffeinate -s uv run python experiments/unet_finals.py [--dry-run]
 
 Each run goes through feature 005's path (seed 0, 0.1 s bins, provisional event
 formation, unchanged scoring) with the configuration's settings. Its numbers are a
-selected maximum (FR-011). Before anything runs, the finals' cost is estimated from the
+selected maximum. Before anything runs, the finals' cost is estimated from the
 configurations' search times; if it would take the U-Net total past 24 h, the command
-refuses (FR-007a). ``--dry-run`` prints the estimate only.
+refuses. ``--dry-run`` prints the estimate only.
 
 Exit codes: 0 = done (or dry run); 1 = refused (search not finished, nothing completed,
 the study cannot be opened, or over budget).
@@ -37,7 +37,7 @@ BUDGET_HOURS = 24.0
 
 def estimate_seconds(t: FrozenTrial) -> float:
     """A final run's cost from its search time: 8 trainings instead of 4, and prediction
-    of all 40 recordings either way (research R5)."""
+    of all 40 recordings either way."""
     folds = len(t.user_attrs.get("fold_seconds", []))
     total = float(sum(t.user_attrs.get("fold_seconds", [])))
     train = sum(
@@ -112,7 +112,7 @@ def main() -> int:
         f"{projected:.1f} of {BUDGET_HOURS:g}"
     )
     if projected > BUDGET_HOURS:
-        print("refused: the finals would take the U-Net past its 24 h budget (FR-007a)")
+        print("refused: the finals would take the U-Net past its 24 h budget")
         return 1
     if args.dry_run:
         return 0

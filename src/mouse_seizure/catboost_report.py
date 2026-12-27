@@ -39,7 +39,7 @@ def selection_stability(result: CVResult) -> pl.DataFrame:
 
 
 def run_settings(manifest: dict, result: CVResult, params: dict | None = None) -> dict:
-    """Every setting that defines a run (002 and 003 contracts/run-record.md).
+    """Every setting that defines a run.
 
     With ``params=None`` this is exactly feature 002's parent params. Tuned settings are
     added as ``catboost.<setting>``.
@@ -87,14 +87,14 @@ def run_settings(manifest: dict, result: CVResult, params: dict | None = None) -
 
 
 def print_folds(result: CVResult) -> None:
-    """One line per fold; SC-005 misses and probe failures are flagged as findings."""
+    """One line per fold; AUPRC at or below prevalence and probe failures are flagged as findings."""
     print("evaluation_animal  n_sel  probes  sensitivity  FA/h     AUPRC   prevalence")
     for row in result.per_animal.iter_rows(named=True):
         animal = row["evaluation_animal"]
         probes = int(result.fold_metrics[animal]["probe_failures"])
         flags = []
         if not row["auprc_beats_prevalence"]:
-            flags.append("AUPRC <= prevalence (SC-005 finding)")
+            flags.append("AUPRC <= prevalence")
         if probes:
             flags.append(f"{probes} probe(s) passed screening (finding)")
         print(

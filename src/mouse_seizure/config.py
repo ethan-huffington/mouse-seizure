@@ -1,7 +1,7 @@
 """The single settings module. No stage sets a parameter at a call site.
 
-Every value is fixed by the constitution (Principle VI) or carried over from v1, where it
-was measured against the annotations. See specs/001-e2e-skeleton/research.md.
+Every value is fixed by the project's design rules or carried over from v1, where it
+was measured against the annotations.
 """
 
 from dataclasses import asdict, dataclass, replace
@@ -25,12 +25,12 @@ PREPARED_DIR = ROOT / "data" / "interim" / "prepared"
 WINDOWS_DIR = ROOT / "data" / "interim" / "windows"
 """Window-table cache: one Parquet per recording."""
 MLFLOW_DIR = ROOT / "artifacts" / "mlflow"
-"""MLflow SQLite store and artifact root (constitution 1.0.1, Tracking)."""
+"""MLflow SQLite store and artifact root."""
 
 CACHE_FORMAT_VERSION = 1
 """Bump to invalidate every cache when the on-disk format changes."""
 
-# --- Signal chain (Principle VI) -------------------------------------------
+# --- Signal chain -------------------------------------------
 
 TARGET_FS = 400
 """Common rate, Hz. The test split's native rate; training decimates 1000 -> 400 (2/5)."""
@@ -39,7 +39,7 @@ BANDPASS = (1.0, 100.0)
 FILTER_ORDER = 4
 """Butterworth order, applied forwards and backwards (zero phase)."""
 
-# --- Windows (v1, research R10) ---------------------------------------------
+# --- Windows (v1) ---------------------------------------------
 
 WINDOW_S = 2.0
 """Window length, s."""
@@ -50,18 +50,18 @@ WINDOW_N = round(WINDOW_S * TARGET_FS)
 STEP_N = round(STEP_S * TARGET_FS)
 """Samples per step (200)."""
 DESCRIPTORS = ("log_var", "log_line_length", "kurtosis", "rel_power_4_10")
-"""Baseline descriptors (research R4). Scaffolding only; FR-009 caps them at five."""
+"""Baseline descriptors. Scaffolding only; capped at five."""
 REL_POWER_BAND = (4.0, 10.0)
 """Numerator band of ``rel_power_4_10``, Hz."""
 REL_POWER_TOTAL = (1.0, 40.0)
 """Denominator band of ``rel_power_4_10``, Hz."""
 
-# --- Baseline classifier (research R3) --------------------------------------
+# --- Baseline classifier --------------------------------------
 
 BASELINE = {"C": 1.0, "class_weight": "balanced", "max_iter": 1000, "random_state": 0}
 """Untuned logistic regression. ``balanced`` keeps the fixed 0.5 threshold reachable."""
 
-# --- Event formation (v1, research R5) --------------------------------------
+# --- Event formation (v1) --------------------------------------
 
 THRESHOLD = 0.5
 """Trace threshold."""
@@ -73,7 +73,7 @@ TRACE_FS = 10
 """Grid for event formation and scoring, Hz. Matches timescoring's internal 10 Hz."""
 
 
-# --- Scoring (Principle IV) --------------------------------------------------
+# --- Scoring --------------------------------------------------
 
 
 @dataclass(frozen=True)
@@ -133,12 +133,12 @@ CATBOOST = {
     "verbose": 0,
     "allow_writing_files": False,
 }
-"""Library defaults, unweighted (owner's decision, 002 FR-010), with a fixed seed."""
+"""Library defaults, unweighted (owner's decision), with a fixed seed."""
 
 
 @dataclass(frozen=True)
 class ScreeningParams:
-    """Per-animal tsfresh screening with a vote (002 research R3)."""
+    """Per-animal tsfresh screening with a vote."""
 
     fdr_level: float = 0.05
     min_votes: int = 4
@@ -167,7 +167,7 @@ OPTUNA_DIR = ROOT / "artifacts" / "optuna"
 
 @dataclass(frozen=True)
 class Stage1Params:
-    """The CatBoost stage-1 search (003 spec FR-001 to FR-012; research R2, R6, R7)."""
+    """The CatBoost stage-1 search."""
 
     study_name: str = "catboost-stage1"
     experiment: str = "catboost-stage1"
@@ -180,7 +180,7 @@ class Stage1Params:
     prune_at_fold: int = 2
     sampler_seed: int = 0
     n_final: int = 3
-    """Top configurations that get a full 8-fold LOAO run (owner's decision, FR-012)."""
+    """Top configurations that get a full 8-fold LOAO run (owner's decision)."""
 
     def as_dict(self) -> dict:
         return asdict(self)
@@ -218,12 +218,12 @@ STAGE1_SPACE: tuple[SearchDim, ...] = (
         choices=("None", "Balanced", "SqrtBalanced"),
     ),
 )
-"""003 research R4. ``min_data_in_leaf`` is absent: CatBoost ignores it for its default
+"""``min_data_in_leaf`` is absent: CatBoost ignores it for its default
 symmetric trees. ``"None"`` in ``auto_class_weights`` means unweighted."""
 
 
 def stage1_settings() -> dict:
-    """Everything except code and data that the search fingerprint covers (research R7)."""
+    """Everything except code and data that the search fingerprint covers."""
     return {
         "stage1": STAGE1.as_dict(),
         "space": [d.as_dict() for d in STAGE1_SPACE],
@@ -238,11 +238,11 @@ def stage1_settings() -> dict:
 
 @dataclass(frozen=True)
 class Stage2Params:
-    """The stage-2 search over post-processing settings (004 research R4, R8, R9).
+    """The stage-2 search over post-processing settings.
 
-    The grid is the same for every candidate and fold and never adapts to scores (FR-007).
+    The grid is the same for every candidate and fold and never adapts to scores.
     Thresholds are denser above 0.8 because the tuned models' seizure windows sit near
-    0.94. Widened on 2026-12-18 (FR-004a, research R4a) after the first run's choices sat
+    0.94. Widened on 2026-12-18 after the first run's choices sat
     at the edges of the onset, smoothing, merge-gap and minimum-duration ranges.
     """
 
@@ -274,14 +274,14 @@ class Stage2Params:
     """Not below 0.5 s: the scorer already treats closer events as one."""
     min_duration_s: tuple[float, ...] = (0.5, 1.0, 1.5, 2.0, 3.0, 4.0, 5.0, 6.0)
     bridge_cap_s: float = 2.0
-    """Longest gap a selectable setting may bridge (FR-004b, research R4b). A setting
+    """Longest gap a selectable setting may bridge. A setting
     bridges ``max(merge_gap_s, smooth_s / 2)``: the merge gap joins events directly, and a
     median filter of width w fills dips shorter than w / 2. Every setting is scored; one
     that bridges more is never chosen, because the scorer credits one detection spanning
     several annotated events with all of them, so event F1 rewards merging that
     undercounts seizures. 4.2% of annotated inter-event gaps are shorter than 2 s."""
     alpha: float = 0.05
-    """Significance level of the selection rule and of "inside the noise" (FR-013)."""
+    """Significance level of the selection rule and of "inside the noise"."""
     reference: str = "c26"
     """The candidate every other is tested against (owner's decision, 2026-12-18)."""
 
@@ -294,7 +294,7 @@ STAGE2 = Stage2Params()
 
 @dataclass(frozen=True)
 class Candidate:
-    """A model whose out-of-fold traces enter stage 2 (004 data-model "Candidate")."""
+    """A model whose out-of-fold traces enter stage 2."""
 
     name: str
     run_id: str
@@ -308,7 +308,7 @@ class Candidate:
     class_weights: str
     model: str = "catboost"
     """Model family, ``"catboost"`` or ``"unet"``: decides the trace width when the run does
-    not record one (007 research R1)."""
+    not record one."""
 
 
 CANDIDATES: tuple[Candidate, ...] = (
@@ -321,7 +321,7 @@ CANDIDATES: tuple[Candidate, ...] = (
     ),
 )
 """The five stage-2 candidates (owner's decisions, 2026-12-18): 003's top 3 by AUPRC,
-configuration 21 (the best unweighted one, added for its class weighting, FR-001a) and
+configuration 21 (the best unweighted one, added for its class weighting) and
 feature 002's untuned run (to measure what tuning got us). Order: tuned candidates by
 AUPRC, then untuned."""
 
@@ -338,9 +338,9 @@ TRACE_BIN_N = round(TARGET_FS * TRACE_BIN_S)
 
 @dataclass(frozen=True)
 class UNetParams:
-    """The U-Net and its training (005 data-model "UNetParams").
+    """The U-Net and its training.
 
-    The defaults are v1's recipe, fixed before any v2 run (005 FR-002); the U-Net's
+    The defaults are v1's recipe, fixed before any v2 run; the U-Net's
     stage-1 search will vary them.
     """
 
@@ -354,7 +354,7 @@ class UNetParams:
     """Share of segments drawn to contain an annotated event."""
     batch_size: int = 16
     steps: int = 2500
-    """Training steps per fold. No early stopping (005 FR-003)."""
+    """Training steps per fold. No early stopping."""
     max_lr: float = 2e-3
     """Peak of the one-cycle learning-rate schedule."""
     weight_decay: float = 1e-4
@@ -363,7 +363,7 @@ class UNetParams:
     """Loss = bce_weight × cross-entropy + (1 − bce_weight) × soft Dice."""
     dice_smooth: float = 1.0
     piece_n: int = 8192
-    """Prediction piece, samples (005 research R3)."""
+    """Prediction piece, samples."""
     margin_n: int = 1024
     """Samples discarded at each side of a prediction piece."""
     predict_batch: int = 32
@@ -410,7 +410,7 @@ class UNetParams:
 
     @property
     def receptive_half_n(self) -> int:
-        """Upper bound on how far, in samples, an input can influence an output (006 R4).
+        """Upper bound on how far, in samples, an input can influence an output.
 
         Two kernel-``k`` convolutions per level at strides 1 … 2^L (encoder, bottleneck,
         decoder) and one pooling per encoder level give a receptive field of
@@ -446,8 +446,8 @@ UNET_STAGE1 = Stage1Params(
     sampler_seed=0,
     n_final=3,
 )
-"""The U-Net search's budget (006 FR-007): 40 configurations or 14 h, chunks of at most
-6 h, so the U-Net stays within the constitution's 24 h with the finals."""
+"""The U-Net search's budget: 40 configurations or 14 h, chunks of at most
+6 h, so the U-Net stays within the 24 h U-Net budget with the finals."""
 
 UNET_SPACE: tuple[SearchDim, ...] = (
     SearchDim(
@@ -462,15 +462,15 @@ UNET_SPACE: tuple[SearchDim, ...] = (
     SearchDim("positive_fraction", "float", 0.25, 0.75),
     SearchDim("segment_s", "categorical", choices=(10.0, 20.0, 40.0)),
 )
-"""006 research R3. 32-channel bases are excluded for cost (3–4× v1's step time)."""
+"""32-channel bases are excluded for cost (3–4× v1's step time)."""
 
 BATCH_SIGNAL_S = 320.0
-"""Signal per training batch, s: ``batch_size = BATCH_SIGNAL_S / segment_s`` (006 R3), so
+"""Signal per training batch, s: ``batch_size = BATCH_SIGNAL_S / segment_s``, so
 segment length changes context, not compute. v1's recipe: 16 × 20 s."""
 
 UNET_SEARCH_BASE = UNetParams(piece_n=16384, margin_n=2048)
 """What every searched configuration and final starts from: v1's recipe with prediction
-pieces wide enough for the deepest, widest-kernel model in the space (006 R4)."""
+pieces wide enough for the deepest, widest-kernel model in the space."""
 
 UNET_UNLOGGED_HOURS = 0.4
 """GPU time of feature 005 not in any MLflow run (smoke tests, the reproduction check)."""
@@ -479,9 +479,9 @@ UNET_UNLOGGED_HOURS = 0.4
 # --- 007: U-Net stage-2 search ------------------------------------------------------
 
 UNET_STAGE2 = replace(STAGE2, experiment="unet-stage2", reference="c27")
-"""Feature 004's grid, bridge cap and alpha unchanged (FR-004, FR-005), so the grid and
+"""Feature 004's grid, bridge cap and alpha unchanged, so the grid and
 selection hashes equal CatBoost's; configuration 27, the 006 AUPRC rank 1, is the
-reference (FR-010)."""
+reference."""
 
 UNET_CANDIDATES: tuple[Candidate, ...] = (
     Candidate("c27", "eb9be498261b4180b8c3b707b46a39d7", 27, 0.8697, 1, "n/a", "unet"),
@@ -491,13 +491,13 @@ UNET_CANDIDATES: tuple[Candidate, ...] = (
         "untuned", "ff8b2e5409c64218b0f61e025f4722ef", None, 0.7741, None, "n/a", "unet"
     ),
 )
-"""The four U-Net stage-2 candidates (007 FR-001): 006's three final runs by search AUPRC
+"""The four U-Net stage-2 candidates: 006's three final runs by search AUPRC
 (rank among 18 completed configurations) and feature 005's untuned run, seed 0, whose
 search score is 006's configuration 0."""
 
 CATBOOST_STAGE2_SUMMARY = "57893aad8b034010b75610bd9bc8b35b"
 """Feature 004's stage-2 summary run: CatBoost's chosen pipeline (c26), the other side of
-007's cross-model comparison (FR-015)."""
+007's cross-model comparison."""
 
 
 # --- 008: test-split evaluation -----------------------------------------------------
@@ -505,7 +505,7 @@ CATBOOST_STAGE2_SUMMARY = "57893aad8b034010b75610bd9bc8b35b"
 
 @dataclass(frozen=True)
 class FinalRecipe:
-    """One frozen model recipe to refit on all 8 training animals (008 data-model Recipe)."""
+    """One frozen model recipe to refit on all 8 training animals."""
 
     name: str
     family: str
@@ -554,11 +554,11 @@ FINAL_RECIPES: tuple[FinalRecipe, ...] = (
     ),
 )
 """The chosen pipelines of 004 (c26) and 007 (c27), and each family's untuned model
-(008 FR-001, FR-002). Seed 0 is every pipeline's result; seeds 1 and 2 are spread."""
+. Seed 0 is every pipeline's result; seeds 1 and 2 are spread."""
 
 FINAL_EXPERIMENT = "test-split"
 FINAL_REHEARSAL_FOLD = "train_M1"
-"""The training fold the rehearsal reproduces (008 research R4; 006 used it too)."""
+"""The training fold the rehearsal reproduces (006 used it too)."""
 FINAL_ALPHA = 0.05
 
 FINAL_BENCHMARK = {
@@ -566,14 +566,14 @@ FINAL_BENCHMARK = {
     "AugUNet1D": {"sample_f1": 0.90, "sample_precision": 0.91, "sample_recall": 0.90},
     "Twin Peaks": {"sample_precision": 0.67, "sample_recall": 0.81},
 }
-"""Published sample-level numbers on this test split (008 research R9)."""
+"""Published sample-level numbers on this test split."""
 
 V1_TEST = {
     "source": "v1 README (tag v1-complete); v1's pipelines and scoring",
     "feature pipeline": {"event_f1": 0.622, "false_alarms_per_hour": 36.3},
     "U-Net": {"event_f1": 0.912, "false_alarms_per_hour": 5.4},
 }
-"""v1's single evaluation of this split, shown as context (Principle II)."""
+"""v1's single evaluation of this split, shown as context."""
 
 
 # --- 009: final write-up pages -------------------------------------------------------
@@ -587,4 +587,4 @@ comparison): development 2 × 2 tables and comparisons."""
 
 FINAL_REHEARSAL_UNET_HOURS = 0.415
 """U-Net time of the 008 rehearsal (18.2 + 6.7 min), measured in
-artifacts/logs/final_rehearsal.log and recorded in 008 research R8; not an MLflow run."""
+artifacts/logs/final_rehearsal.log; not an MLflow run."""

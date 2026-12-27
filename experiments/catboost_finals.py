@@ -1,11 +1,11 @@
-"""Full 8-fold LOAO runs for the stage-1 search's top 3 configurations (003 US2; contracts/cli.md).
+"""Full 8-fold LOAO runs for the stage-1 search's top 3 configurations.
 
 Each run uses feature 002's screening, feature 001's event formation and scoring, and
 feature 002's run record, with the tuned CatBoost settings. Its numbers are a selected
-maximum: the settings were chosen on these same 8 animals (spec FR-014). Choosing among
-the three is left to the stage-2 search (FR-015a).
+maximum: the settings were chosen on these same 8 animals. Choosing among
+the three is left to the stage-2 search.
 
-``--configuration N`` (repeatable; 004 FR-001a) runs exactly the named configurations
+``--configuration N`` (repeatable) runs exactly the named configurations
 instead of the top 3, through the same code path, recording their true AUPRC rank and
 ``role = added``. Run it before any change under ``src/``: afterwards the stage-1
 fingerprint no longer matches and the search refuses to open.
@@ -38,9 +38,7 @@ BASELINE_RUN = "b2ed33ac18634e498775ec43d2f7f880"
 """Feature 002's untuned run, for the comparison table."""
 COMPARED = ("auprc", "event_sensitivity", "false_alarms_per_hour")
 ADDED_BY = "004-catboost-stage2-search"
-ADDED_REASON = (
-    "best unweighted configuration; added for its class weighting (004 FR-001a)"
-)
+ADDED_REASON = "best unweighted configuration; added for its class weighting"
 
 
 def existing_final(configuration: int, fingerprint: str) -> str | None:

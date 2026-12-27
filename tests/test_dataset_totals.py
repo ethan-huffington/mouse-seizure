@@ -1,4 +1,4 @@
-"""SC-001 against the real prepared cache. Skips until experiments/prepare_data.py has run."""
+"""Dataset totals against the real prepared cache. Skips until experiments/prepare_data.py has run."""
 
 import json
 

@@ -1,4 +1,4 @@
-"""The feature model: per-fold screening, then CatBoost on the selected features (R5).
+"""The feature model: per-fold screening, then CatBoost on the selected features.
 
 CatBoost runs with library defaults, unweighted, with a fixed seed (``config.CATBOOST``).
 """
@@ -13,7 +13,7 @@ from mouse_seizure.screening import screen_fold
 
 
 def fit(X: np.ndarray, y: np.ndarray, params: dict | None = None) -> CatBoostClassifier:
-    """Fit CatBoost: ``config.CATBOOST`` with ``params`` overlaid (003 research R11)."""
+    """Fit CatBoost: ``config.CATBOOST`` with ``params`` overlaid."""
     model = CatBoostClassifier(**{**config.CATBOOST, **(params or {})})
     return model.fit(X, y)
 

@@ -1,4 +1,4 @@
-"""Paired comparisons of the U-Net with CatBoost and between seeds (005 US2, US3).
+"""Paired comparisons of the U-Net with CatBoost and between seeds.
 
     uv run python experiments/unet_compare.py [--seed0 RUN] [--seed1 RUN]
 
@@ -28,7 +28,7 @@ METRICS = (
     "abs_burden_error_eph",
     "cohen_kappa",
 )
-"""FR-010. AUPRC is excluded: bins and windows are not comparable (FR-012)."""
+"""AUPRC is excluded: bins and windows are not comparable."""
 
 
 def unet_run(seed: int) -> str | None:
@@ -103,7 +103,7 @@ def main() -> int:
         "statistic", "p", "max_abs_animal_diff", "run_a", "run_b",
     )  # fmt: skip
 
-    print("\nU-Net AUPRC on 0.1 s bins (diagnostic only, FR-012)")
+    print("\nU-Net AUPRC on 0.1 s bins (diagnostic only)")
     for r in u0.sort("evaluation_animal").iter_rows(named=True):
         flag = "" if r["auprc"] > r["prevalence"] else "  <- not above prevalence"
         print(

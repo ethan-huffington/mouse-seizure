@@ -211,7 +211,7 @@ def test_code_version_without_git(tmp_path, monkeypatch) -> None:
     assert tracking.code_version() == {"git_commit": "unknown", "git_dirty": "unknown"}
 
 
-# --- stage-1 search records (003 US3) ---------------------------------------------
+# --- stage-1 search records ---------------------------------------------
 
 
 def _search_study():

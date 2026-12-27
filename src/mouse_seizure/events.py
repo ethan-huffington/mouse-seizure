@@ -1,11 +1,11 @@
-"""Event formation: turn a trace into predicted events (001 research R5; 004 research R1).
+"""Event formation: turn a trace into predicted events.
 
 A separate stage that sees only trace-row start times, their probabilities, the row width,
 the recording duration and a post-processing setting, so any model that produces a trace
 can use it:
 
 1. Row probabilities are averaged onto a ``TRACE_FS`` grid where rows overlap. A row is a
-   2 s window for the feature models and one 0.1 s bin for the U-Net (005 research R1),
+   2 s window for the feature models and one 0.1 s bin for the U-Net,
    whose rows therefore map one-to-one onto the grid.
 2. The grid trace is median-filtered (skipped when the setting has no smoothing).
 3. Hysteresis: each run of bins at or above the continuation threshold is kept if it
@@ -29,7 +29,7 @@ from mouse_seizure import config
 
 @dataclass(frozen=True)
 class PostProcessing:
-    """One post-processing setting (004 data-model "PostProcessing")."""
+    """One post-processing setting."""
 
     onset: float
     """A run of bins becomes an event only if it reaches this probability."""
@@ -103,7 +103,7 @@ def trace_on_grid(
 
 
 def smooth(trace: np.ndarray, smooth_s: float) -> np.ndarray:
-    """Median filter ``round(smooth_s × TRACE_FS)`` bins wide, forced odd (research R2).
+    """Median filter ``round(smooth_s × TRACE_FS)`` bins wide, forced odd.
 
     Returns ``trace`` itself when ``smooth_s`` is 0.
     """
@@ -115,7 +115,7 @@ def smooth(trace: np.ndarray, smooth_s: float) -> np.ndarray:
 
 
 def hysteresis(trace: np.ndarray, onset: float, continuation: float) -> np.ndarray:
-    """Bins in runs at or above ``continuation`` that reach ``onset`` (research R3)."""
+    """Bins in runs at or above ``continuation`` that reach ``onset``."""
     above = np.asarray(trace) >= continuation
     diff = np.diff(np.concatenate(([0], above.astype(np.int8), [0])))
     starts = np.flatnonzero(diff == 1)

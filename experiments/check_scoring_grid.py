@@ -1,7 +1,7 @@
 """Check that sample-level metrics on the 10 Hz scoring grid match a finer 40 Hz grid.
 
 Uses one evaluation animal's predicted events from the latest logged LOAO run and the
-annotated events from the prepared cache (research R6; tasks T033). Prints the metrics on
+annotated events from the prepared cache. Prints the metrics on
 both grids and their differences.
 
     uv run python experiments/check_scoring_grid.py [train_M1]

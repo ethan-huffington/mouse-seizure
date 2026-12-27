@@ -1,4 +1,4 @@
-"""One chunk of the CatBoost stage-1 search (003 US1, US3; contracts/cli.md).
+"""One chunk of the CatBoost stage-1 search.
 
 Creates the search on first use and resumes it afterwards. Stops at 40 configurations,
 12 h of total search time, or 8 h in this invocation, whichever comes first; run it again
@@ -36,7 +36,7 @@ def describe(t: FrozenTrial, best: float | None) -> str:
 
 
 def search_run_params(study: optuna.Study) -> dict:
-    """The search run's params (contracts/run-record.md)."""
+    """The search run's params."""
     a = study.user_attrs
     params = {
         "folds": " ".join("+".join(pair) for pair in a["folds"]),

@@ -1,20 +1,20 @@
-"""The stage-2 search: post-processing settings chosen inside LOAO (004 spec; research R4–R10).
+"""The stage-2 search: post-processing settings chosen inside LOAO.
 
 Stage 2 fits nothing. It reads each candidate's out-of-fold traces and searches a fixed
 grid of post-processing settings (thresholds, smoothing, merge gap, minimum duration) for
-the best event F1 (Principle III). Every setting is scored, but a fold may choose only
-a setting that bridges gaps of at most ``config.STAGE2.bridge_cap_s`` (FR-004b).
+the best event F1. Every setting is scored, but a fold may choose only
+a setting that bridges gaps of at most ``config.STAGE2.bridge_cap_s``.
 
 Because the traces are already out-of-fold and post-processing has nothing to fit, a
 setting's score on an animal does not depend on the fold. Each setting is therefore
 scored once per animal (the **score table**), and every fold's choice is read from the
-rows of its 7 training animals only (nested selection, FR-010). The evaluation animal's
+rows of its 7 training animals only (nested selection). The evaluation animal's
 result under that choice is the honest number. The same choice over all 8 animals is the
 frozen setting, a selected maximum.
 
-Then one pipeline goes forward by a fixed rule (FR-013, ``RULE``), and the comparisons
-are computed, each with a paired signed-rank test (Principle VIII). The post-processing
-effect and the model effect are reported separately, not reduced to one word (FR-016).
+Then one pipeline goes forward by a fixed rule (``RULE``), and the comparisons
+are computed, each with a paired signed-rank test. The post-processing
+effect and the model effect are reported separately, not reduced to one word.
 """
 
 import hashlib
@@ -48,14 +48,14 @@ HEADLINES = ("event_sensitivity", "false_alarms_per_hour", "event_f1")
 REPORTED = (*HEADLINES, "burden_error_eph", "abs_burden_error_eph")
 """The metrics every comparison reports: the headlines, the ranking metric, and the
 seizure-count error signed (bias, which cancels across animals) and absolute (each
-animal's accuracy). Event F1 cannot see either (FR-016, research R4b)."""
+animal's accuracy). Event F1 cannot see either."""
 TIE_BREAK = "lowest setting index"
 RULE = (
     "Configuration 26 (c26) goes forward unless another candidate has a higher mean "
     "nested event F1 and a paired signed-rank test against configuration 26 gives "
     "p < 0.05. If several candidates qualify, the one with the highest mean goes forward."
 )
-"""FR-013, as decided by the owner on 2026-12-18. ``rule_text()`` produces it for any
+"""The selection rule, as decided by the owner on 2026-12-18. ``rule_text()`` produces it for any
 reference; for CatBoost it returns exactly this string."""
 CONTRAST_METRICS = (
     *REPORTED,
@@ -65,17 +65,16 @@ CONTRAST_METRICS = (
     "sample_recall",
     "cohen_kappa",
 )
-"""Metrics of the cross-model comparison (007 FR-015): every reported metric that both
+"""Metrics of the cross-model comparison: every reported metric that both
 families compute on the same footing. AUPRC is not one: 0.1 s bins against 2 s windows."""
 
 
-# --- what differs between model families (007 research R2) ---------------------------
+# --- what differs between model families ---------------------------
 
 
 @dataclass(frozen=True)
 class Stage2Definition:
-    """Everything one family's stage 2 needs beyond the shared machinery (007 data-model
-    "Stage2Definition")."""
+    """Everything one family's stage 2 needs beyond the shared machinery."""
 
     params: config.Stage2Params
     candidates: tuple[config.Candidate, ...]
@@ -124,7 +123,7 @@ def rule_text(
     candidates: tuple[config.Candidate, ...] | None = None,
     params: config.Stage2Params | None = None,
 ) -> str:
-    """The selection rule (004 FR-013, 007 FR-010) for the given reference."""
+    """The selection rule for the given reference."""
     cands = candidates or config.CANDIDATES
     p = params or config.STAGE2
     ref = next(c for c in cands if c.name == p.reference)
@@ -137,7 +136,7 @@ def rule_text(
     )
 
 
-# --- the grid (research R4) ----------------------------------------------------------
+# --- the grid ----------------------------------------------------------
 
 
 def _settings(definition: dict) -> list[PostProcessing]:
@@ -161,7 +160,7 @@ def _settings(definition: dict) -> list[PostProcessing]:
 
 
 def grid_definition(params: config.Stage2Params | None = None) -> dict:
-    """The value lists, continuation floor, order and size (data-model "Setting grid")."""
+    """The value lists, continuation floor, order and size."""
     p = params or config.STAGE2
     definition = {
         "onsets": list(p.onsets),
@@ -203,14 +202,14 @@ def grid_frame(grid: list[PostProcessing]) -> pl.DataFrame:
 
 def bridge_s(setting: PostProcessing) -> float:
     """The longest gap the setting joins: the merge gap, or half the median-filter width
-    (research R4b)."""
+    ."""
     return max(setting.merge_gap_s, setting.smooth_s / 2)
 
 
 def selectable_ids(
     grid: list[PostProcessing], params: config.Stage2Params | None = None
 ) -> list[int]:
-    """The ``setting_id``s a fold may choose: those within the bridge cap (FR-004b)."""
+    """The ``setting_id``s a fold may choose: those within the bridge cap."""
     cap = (params or config.STAGE2).bridge_cap_s
     return [sid for sid, g in enumerate(grid) if bridge_s(g) <= cap + 1e-12]
 
@@ -232,10 +231,10 @@ def bound_flags(
     setting: PostProcessing, params: config.Stage2Params | None = None
 ) -> list[str]:
     """Parameters held at their largest value by the bridge cap, not by the grid
-    (research R4b): the value is the largest the cap allows, and either the grid has
-    larger values or the value itself bridges exactly the cap.
+    : the value is the largest the cap allows, and either the grid has
+     larger values or the value itself bridges exactly the cap.
 
-    No smoothing is an "off" value and is never bound.
+     No smoothing is an "off" value and is never bound.
     """
     p = params or config.STAGE2
     cap = p.bridge_cap_s + 1e-12
@@ -256,7 +255,7 @@ def bound_flags(
 def edge_flags(
     setting: PostProcessing, params: config.Stage2Params | None = None
 ) -> list[str]:
-    """Parameters at an outer edge of the grid (research R7), except those held there by
+    """Parameters at an outer edge of the grid, except those held there by
     the bridge cap (``bound_flags``).
 
     Drop 0, no smoothing and the smallest merge gap are "off" values, not edges.
@@ -279,7 +278,7 @@ def edge_flags(
     return [f for f in flags if f not in bound]
 
 
-# --- candidates and the score table (research R5, R6) --------------------------------
+# --- candidates and the score table --------------------------------
 
 
 def _usable(recordings: list) -> list:
@@ -305,7 +304,7 @@ def load_candidate(candidate: config.Candidate, recordings: list) -> pl.DataFram
 
 
 def candidate_window_s(candidate: config.Candidate) -> float:
-    """The candidate's trace row width (007 research R1): its run's ``trace_window_s``;
+    """The candidate's trace row width: its run's ``trace_window_s``;
     for a CatBoost run without one, ``config.WINDOW_S`` (every CatBoost run predates the
     param); a U-Net run without one is refused."""
     params = MlflowClient().get_run(candidate.run_id).data.params
@@ -341,15 +340,15 @@ def score_table(
     *,
     window_s: float = config.WINDOW_S,
 ) -> pl.DataFrame:
-    """Every setting scored on every animal (data-model "Score table").
+    """Every setting scored on every animal.
 
     Counts are summed over each animal's recordings and the metrics use
     ``scoring.animal_metrics``' formulas, so a row equals what ``animal_metrics`` would
     report for that animal under that setting. Each recording's grid trace and smoothed
     traces are computed once, and the hysteresis mask once per (smoothing, onset,
-    continuation), reused for every (merge gap, minimum duration) pair (research R6).
+    continuation), reused for every (merge gap, minimum duration) pair.
     ``progress(done, total)`` is called after each hysteresis group. ``window_s`` is the
-    trace's row width (``candidate_window_s``; 007 research R1).
+    trace's row width (``candidate_window_s``).
     """
     usable = _usable(recordings)
     parts = _by_recording(traces)
@@ -447,7 +446,7 @@ def check_provisional(
 ) -> list[str]:
     """Mismatches between the provisional rows and the source run's logged metrics.
 
-    An empty list means SC-002 holds: the score table reproduces the run it came from.
+    An empty list means the score table reproduces the run it came from.
     """
     sid = grid.index(PROVISIONAL)
     rows = {
@@ -486,7 +485,7 @@ def check_provisional(
     return problems
 
 
-# --- nested selection (research R7) --------------------------------------------------
+# --- nested selection --------------------------------------------------
 
 
 def choose(
@@ -494,9 +493,9 @@ def choose(
 ) -> tuple[int, float, int]:
     """Best ``setting_id`` by mean event F1 over ``animals``, that mean, and the number of
     settings tied at it. The lowest index wins ties. With ``allowed``, only those
-    settings compete (FR-004b).
+    settings compete.
 
-    Reads only the rows of ``animals`` (SC-001).
+    Reads only the rows of ``animals``.
     """
     sub = table.filter(pl.col("animal_id").is_in(list(animals)))
     if allowed is not None:
@@ -522,7 +521,7 @@ def fold_choices(
     params: config.Stage2Params | None = None,
 ) -> pl.DataFrame:
     """One row per evaluation animal: the best selectable setting over the other 7
-    (data-model "Fold choice")."""
+    ."""
     animals = sorted(table["animal_id"].unique().to_list())
     allowed = selectable_ids(grid, params)
     rows = []
@@ -549,7 +548,7 @@ def frozen_choice(
     grid: list[PostProcessing],
     params: config.Stage2Params | None = None,
 ) -> dict:
-    """The same choice over all 8 animals (data-model "Frozen setting"); a selected
+    """The same choice over all 8 animals; a selected
     maximum."""
     animals = sorted(table["animal_id"].unique().to_list())
     sid, mean, tied = choose(table, animals, selectable_ids(grid, params))
@@ -657,9 +656,9 @@ def candidate_record(
     params: config.Stage2Params | None = None,
 ) -> tuple[dict, dict, dict, dict]:
     """Params, tags, artifacts and metrics for a candidate's stage-2 run
-    (contracts/run-record.md). Pass them to ``tracking.log_cv`` with the nested result.
+    . Pass them to ``tracking.log_cv`` with the nested result.
 
-    ``score_table_run_id`` names the earlier run whose score table was reused, if any."""
+     ``score_table_run_id`` names the earlier run whose score table was reused, if any."""
     p = params or config.STAGE2
     grid = setting_grid(definition)
     settings = {
@@ -704,7 +703,7 @@ def candidate_record(
     return settings, tags, artifacts, metrics
 
 
-# --- the paired test and the selection rule (research R8, R9) ------------------------
+# --- the paired test and the selection rule ------------------------
 
 
 def paired_test(a: Mapping[str, float], b: Mapping[str, float]) -> dict:
@@ -761,7 +760,7 @@ def select_pipeline(
     params: config.Stage2Params | None = None,
     rule: str | None = None,
 ) -> dict:
-    """Apply FR-013 to the candidates' nested per-animal results (data-model "Selection").
+    """Apply the selection rule to the candidates' nested per-animal results.
 
     ``chosen_run_id`` and ``outcome`` are added by the caller.
     """
@@ -818,7 +817,7 @@ def top3_outcome(
     selection: dict,
     candidates: tuple[config.Candidate, ...] | None = None,
 ) -> str:
-    """Which of the page's three outcomes occurred, over the tuned candidates (R9)."""
+    """Which of the page's three outcomes occurred, over the tuned candidates."""
     cands = candidates or config.CANDIDATES
     tuned = [
         c.name
@@ -837,7 +836,7 @@ def top3_outcome(
     return "orders_differ_within_noise"
 
 
-# --- comparisons and the 2 x 2 table (research R10) ---------------------------------
+# --- comparisons and the 2 x 2 table ---------------------------------
 
 
 def _model_side(selection: dict, candidates) -> str:
@@ -854,7 +853,7 @@ def comparisons(
     candidates: tuple[config.Candidate, ...] | None = None,
     contrasts: tuple[tuple[str, str, str], ...] | None = None,
 ) -> pl.DataFrame:
-    """Every paired comparison (data-model "Comparison"), on the five REPORTED metrics.
+    """Every paired comparison, on the five REPORTED metrics.
 
     ``contrasts`` are extra (label, a, b) nested comparisons; None means feature 004's
     class-weights contrast (the reference against the tuned unweighted candidate)."""
@@ -949,8 +948,7 @@ def rankings_table(
     nested: dict[str, pl.DataFrame],
     candidates: tuple[config.Candidate, ...] | None = None,
 ) -> pl.DataFrame:
-    """The tuned candidates' AUPRC rank beside their nested event-F1 rank (004 FR-017,
-    007 FR-014)."""
+    """The tuned candidates' AUPRC rank beside their nested event-F1 rank."""
     tuned = [
         c for c in (candidates or config.CANDIDATES) if c.configuration is not None
     ]
@@ -969,7 +967,7 @@ def rankings_table(
     )
 
 
-# --- cross-model comparison (007 research R4) ----------------------------------------
+# --- cross-model comparison ----------------------------------------
 
 
 def load_family_nested(summary_run_id: str) -> tuple[str, str, pl.DataFrame]:
@@ -996,7 +994,7 @@ def cross_model(
     alpha: float,
 ) -> pl.DataFrame:
     """Paired tests of two families' chosen pipelines, both nested, on
-    ``CONTRAST_METRICS`` (007 data-model "Cross-model row"). Reporting only."""
+    ``CONTRAST_METRICS``. Reporting only."""
     rows = []
     for metric in CONTRAST_METRICS:
         t = paired_test(_values(a_nested, metric), _values(b_nested, metric))

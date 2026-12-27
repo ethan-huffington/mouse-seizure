@@ -133,7 +133,7 @@ def _catboost_cv() -> loao.CVResult:
 def test_catboost_end_to_end_on_synthetic_animals(
     tmp_dirs, write_mat, monkeypatch
 ) -> None:
-    """Screening + CatBoost through the LOAO loop (US3).
+    """Screening + CatBoost through the LOAO loop.
 
     12 bursts per animal, so each training animal has enough matched pairs for the
     FDR-controlled screen to select features.

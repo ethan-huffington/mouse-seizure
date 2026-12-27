@@ -1,11 +1,12 @@
-"""Generate every block of the final write-up pages from the logged runs (feature 009).
+"""Generate the write-up's figures and page blocks from the logged runs (feature 009).
 
-    uv run python experiments/make_writeup.py           # write the blocks into docs/*.html
+    uv run python experiments/make_writeup.py           # write docs/figures/ and docs/*.html blocks
     uv run python experiments/make_writeup.py --check   # change nothing; exit 1 on any problem
 
-The default mode loads every source, builds every block and writes the pages only if all
-of them were built. ``--check`` builds in memory, reports any page that would change,
-resolves every run ID cited on the five pages and runs the page checks (contracts/cli.md).
+The default mode loads every source, builds every figure and block, and writes only if all
+of them were built. The README's figure lives in ``docs/figures/``. The HTML pages are kept
+locally and are skipped when absent. ``--check`` builds in memory, reports any file that
+would change, resolves every run ID cited on the pages present and runs the page checks.
 """
 
 import argparse
@@ -41,17 +42,30 @@ def main() -> int:
     args = ap.parse_args()
 
     paths = {name: writeup.DOCS / f"{name}.html" for name in writeup.PAGES}
+    paths = {name: p for name, p in paths.items() if p.exists()}
     pages = {name: p.read_text() for name, p in paths.items()}
     try:
         src = writeup.load_sources()
-        blocks = writeup.build_blocks(src)
-        new = writeup.apply_blocks(pages, blocks)
+        figures = writeup.build_figures(src)
+        new = writeup.apply_blocks(pages, writeup.build_blocks(src)) if pages else {}
     except (FileNotFoundError, KeyError, ValueError) as e:
         print(f"stopped, nothing written: {e}", file=sys.stderr)
         return 1
 
     problems = 0
-    for name in writeup.PAGES:
+    for fname, text in figures.items():
+        path = writeup.FIGURES / fname
+        changed = not path.exists() or path.read_text() != text
+        if args.check:
+            print(f"figures/{fname}: {'would change' if changed else 'unchanged'}")
+            problems += changed
+        else:
+            if changed:
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text(text)
+            print(f"figures/{fname}: {'changed' if changed else 'unchanged'}")
+
+    for name in paths:
         changed = new[name] != pages[name]
         n = len(writeup.block_names(new[name]))
         if args.check:
@@ -68,7 +82,7 @@ def main() -> int:
     if args.check:
         runs = all_run_ids()
         cited = set()
-        for name in writeup.PAGES:
+        for name in paths:
             cited |= writeup.cited_run_ids(new[name])
             for p in writeup.check_page(paths[name], config.ROOT):
                 print(f"{name}.html: {p}")

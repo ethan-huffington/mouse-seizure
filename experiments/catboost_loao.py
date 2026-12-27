@@ -1,4 +1,4 @@
-"""One 8-fold LOAO run of screening + CatBoost, logged to MLflow (002 US2-US4; contracts/cli.md).
+"""One 8-fold LOAO run of screening + CatBoost, logged to MLflow.
 
 Uses training-split recordings only. A fold whose AUPRC does not beat prevalence, or a
 drift probe that reaches the vote threshold, is printed and logged as a finding; neither

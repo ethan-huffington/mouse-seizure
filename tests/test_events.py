@@ -53,7 +53,7 @@ def test_default_window_width_is_unchanged(seed: int) -> None:
 
 
 def test_bin_rows_map_one_to_one_onto_the_grid() -> None:
-    # 005 research R1-R2: one 0.1 s row per grid bin, plus a partial last row that starts
+    # One 0.1 s row per grid bin, plus a partial last row that starts
     # at the grid's end and is dropped.
     rng = np.random.default_rng(0)
     duration = 12.65  # round(126.5) = 126 grid bins; ceil(126.5) = 127 rows

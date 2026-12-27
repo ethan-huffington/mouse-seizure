@@ -1,9 +1,9 @@
 """Cut a prepared recording into windows and compute the baseline descriptors.
 
 Windows are 2 s long and start every 0.5 s. They come from numpy's ``sliding_window_view``
-(constitution 1.0.1, Principle VII), which is a zero-copy view processed in chunks. A
+, which is a zero-copy view processed in chunks. A
 window's label is 1 when more than half its samples are seizure. The four descriptors are
-scaffolding for the baseline only (research R4).
+scaffolding for the baseline only.
 """
 
 import hashlib
@@ -77,7 +77,7 @@ def descriptors(signal: np.ndarray) -> dict[str, np.ndarray]:
 def build_window_table(
     signal: np.ndarray, mask: np.ndarray, recording_id: str, animal_id: str
 ) -> pl.DataFrame:
-    """One row per window, in time order (data-model.md, Window table)."""
+    """One row per window, in time order."""
     nw = n_windows(len(signal))
     return pl.DataFrame(
         {
